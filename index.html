@@ -14,7 +14,6 @@
 </head>
 
 <body>
-
 <div class="app-shell">
 
     <aside class="sidebar" id="sidebar">
@@ -32,6 +31,10 @@
         <nav class="navigation">
             <button class="nav-item active" data-page="overview">
                 <span class="nav-icon">▦</span> Overview
+            </button>
+
+            <button class="nav-item" data-page="data">
+                <span class="nav-icon">⇧</span> Data Management
             </button>
 
             <button class="nav-item" data-page="incidents">
@@ -53,13 +56,11 @@
         </nav>
 
         <div class="sidebar-bottom">
-
             <div class="connection-card">
                 <div class="connection-heading">
                     <span class="status-dot" id="connectionDot"></span>
                     <span id="connectionStatus">Connecting to backend...</span>
                 </div>
-
                 <p id="connectionDescription">
                     Connecting to the OpsBridge AI operations intelligence API.
                 </p>
@@ -72,26 +73,20 @@
                     <div class="profile-role">Administrator</div>
                 </div>
             </div>
-
         </div>
     </aside>
 
     <main class="main-area">
 
         <header class="topbar">
-
             <div class="topbar-left">
                 <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation">☰</button>
-
                 <div>
                     <div class="breadcrumb">
                         Workspace <span>/</span>
                         <strong id="pageBreadcrumb">Overview</strong>
                     </div>
-
-                    <div class="page-heading" id="pageHeading">
-                        Operations Overview
-                    </div>
+                    <div class="page-heading" id="pageHeading">Operations Overview</div>
                 </div>
             </div>
 
@@ -100,10 +95,8 @@
                     <span class="status-dot" id="topConnectionDot"></span>
                     <span id="topConnectionStatus">CONNECTING</span>
                 </span>
-
                 <div class="top-avatar">OB</div>
             </div>
-
         </header>
 
         <div class="content">
@@ -119,7 +112,6 @@
                             Monitor exceptions, investigate operational risks and explore system evidence.
                         </p>
                     </div>
-
                     <button class="primary-button" data-navigate="incidents">
                         View incidents <span>→</span>
                     </button>
@@ -137,7 +129,6 @@
                             <span>Total incidents</span>
                             <span class="metric-symbol purple">◈</span>
                         </div>
-
                         <div class="metric-value" id="totalIncidents">0</div>
                         <div class="metric-foot">Detected exceptions</div>
                     </div>
@@ -147,7 +138,6 @@
                             <span>Critical incidents</span>
                             <span class="metric-symbol red">⚠</span>
                         </div>
-
                         <div class="metric-value" id="criticalIncidents">0</div>
                         <div class="metric-foot">
                             <span class="red-text">Requires priority review</span>
@@ -159,7 +149,6 @@
                             <span>High-risk incidents</span>
                             <span class="metric-symbol orange">▲</span>
                         </div>
-
                         <div class="metric-value" id="highIncidents">0</div>
                         <div class="metric-foot">Requires investigation</div>
                     </div>
@@ -169,7 +158,6 @@
                             <span>Affected orders</span>
                             <span class="metric-symbol blue">▣</span>
                         </div>
-
                         <div class="metric-value" id="affectedOrders">0</div>
                         <div class="metric-foot">Unique order references</div>
                     </div>
@@ -177,7 +165,6 @@
                 </div>
 
                 <div class="overview-grid">
-
                     <div class="panel">
                         <div class="panel-header">
                             <div>
@@ -185,9 +172,7 @@
                                 <p class="muted">Incidents grouped by risk level</p>
                             </div>
                         </div>
-
                         <div class="chart-area" id="riskChart"></div>
-
                         <div class="chart-legend">
                             <span><i class="legend-dot critical-dot"></i> Critical</span>
                             <span><i class="legend-dot high-dot"></i> High</span>
@@ -202,10 +187,8 @@
                                 <p class="muted">Detected operational patterns</p>
                             </div>
                         </div>
-
                         <div class="category-list" id="categoryList"></div>
                     </div>
-
                 </div>
 
                 <div class="panel">
@@ -214,10 +197,7 @@
                             <h3>Recent incidents</h3>
                             <p class="muted">Latest detected operational exceptions</p>
                         </div>
-
-                        <button class="text-button" data-navigate="incidents">
-                            View all →
-                        </button>
+                        <button class="text-button" data-navigate="incidents">View all →</button>
                     </div>
 
                     <div class="table-wrap">
@@ -232,10 +212,93 @@
                                     <th></th>
                                 </tr>
                             </thead>
-
                             <tbody id="recentIncidents"></tbody>
                         </table>
                     </div>
+                </div>
+            </section>
+
+            <!-- DATA MANAGEMENT -->
+
+            <section class="page" id="page-data">
+
+                <div class="section-intro">
+                    <div>
+                        <h2>Data Management</h2>
+                        <p class="muted">
+                            Upload operational datasets and run AI-powered analysis.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Upload operational datasets</h3>
+                            <p class="muted">
+                                Supported formats: CSV, XLSX and JSON.
+                                Maximum file size: 15 MB.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="upload-grid">
+
+                        <div class="upload-card">
+                            <h3>01. Orders</h3>
+                            <p class="muted">Order ID and ordered quantity</p>
+                            <input type="file" id="ordersFile" accept=".csv,.xlsx,.xls,.json">
+                            <button class="primary-button" id="uploadOrders" type="button">
+                                Upload Orders
+                            </button>
+                            <p id="ordersStatus" class="upload-status">Not uploaded</p>
+                        </div>
+
+                        <div class="upload-card">
+                            <h3>02. Inventory</h3>
+                            <p class="muted">Order ID and available quantity</p>
+                            <input type="file" id="inventoryFile" accept=".csv,.xlsx,.xls,.json">
+                            <button class="primary-button" id="uploadInventory" type="button">
+                                Upload Inventory
+                            </button>
+                            <p id="inventoryStatus" class="upload-status">Not uploaded</p>
+                        </div>
+
+                        <div class="upload-card">
+                            <h3>03. Dispatch</h3>
+                            <p class="muted">Order ID and dispatched quantity</p>
+                            <input type="file" id="dispatchFile" accept=".csv,.xlsx,.xls,.json">
+                            <button class="primary-button" id="uploadDispatch" type="button">
+                                Upload Dispatch
+                            </button>
+                            <p id="dispatchStatus" class="upload-status">Not uploaded</p>
+                        </div>
+
+                    </div>
+
+                    <div class="upload-analysis">
+                        <button class="primary-button" id="analyseUploadedData" type="button" disabled>
+                            Analyse Uploaded Data →
+                        </button>
+                        <p id="analysisStatus" class="muted">
+                            Upload all three datasets before analysis.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Dataset requirements</h3>
+                            <p class="muted">Required column names for validation</p>
+                        </div>
+                    </div>
+
+                    <ul>
+                        <li><strong>Orders:</strong> order_id, quantity</li>
+                        <li><strong>Inventory:</strong> order_id, available_quantity</li>
+                        <li><strong>Dispatch:</strong> order_id, dispatched_quantity</li>
+                    </ul>
                 </div>
 
             </section>
@@ -254,17 +317,15 @@
                 </div>
 
                 <div class="filter-row">
-                    <input
-                        type="search"
-                        id="incidentSearch"
-                        placeholder="Search incident or order ID..."
-                    >
+                    <input type="search" id="incidentSearch"
+                           placeholder="Search incident or order ID...">
 
                     <select id="riskFilter">
                         <option value="ALL">All risk levels</option>
                         <option value="CRITICAL">Critical</option>
                         <option value="HIGH">High</option>
                         <option value="MEDIUM">Medium</option>
+                        <option value="LOW">Low</option>
                     </select>
 
                     <select id="typeFilter">
@@ -272,6 +333,7 @@
                         <option value="DUPLICATE_DISPATCH">Duplicate dispatch</option>
                         <option value="QUANTITY_MISMATCH">Quantity mismatch</option>
                         <option value="OVER_DISPATCH">Over dispatch</option>
+                        <option value="INSUFFICIENT_INVENTORY">Insufficient inventory</option>
                         <option value="UNKNOWN_ORDER">Unknown order</option>
                     </select>
                 </div>
@@ -289,14 +351,11 @@
                                     <th>ACTION</th>
                                 </tr>
                             </thead>
-
                             <tbody id="incidentTable"></tbody>
                         </table>
                     </div>
-
                     <div class="table-footer" id="incidentCount"></div>
                 </div>
-
             </section>
 
             <!-- AI INVESTIGATION -->
@@ -310,10 +369,7 @@
                             Explore operational incidents using an AI-assisted investigation workflow.
                         </p>
                     </div>
-
-                    <span class="backend-badge" id="aiBackendStatus">
-                        CONNECTING
-                    </span>
+                    <span class="backend-badge" id="aiBackendStatus">CONNECTING</span>
                 </div>
 
                 <div class="investigation-layout">
@@ -322,7 +378,6 @@
 
                         <div class="assistant-header">
                             <div class="assistant-icon">✳</div>
-
                             <div>
                                 <h3>OpsBridge Copilot</h3>
                                 <p class="muted">Operations investigation assistant</p>
@@ -335,53 +390,37 @@
                         </div>
 
                         <div class="chat-area" id="chatArea">
-
                             <div class="chat-message assistant-message">
                                 <div class="chat-avatar">✳</div>
-
                                 <div class="message-content">
                                     <strong>OpsBridge Assistant</strong>
-
                                     <p>
                                         Hello! I can help you investigate operational incidents,
                                         inspect evidence, retrieve runbooks and understand root causes.
                                     </p>
                                 </div>
                             </div>
-
                         </div>
 
                         <div class="suggestion-row">
                             <button class="suggestion" data-question="Investigate ORD-1002">
                                 Investigate ORD-1002
                             </button>
-
                             <button class="suggestion" data-question="Show critical incidents">
                                 Show critical incidents
                             </button>
                         </div>
 
                         <form id="chatForm" class="chat-input-row">
-                            <input
-                                type="text"
-                                id="chatInput"
-                                placeholder="Ask about an incident or order..."
-                                autocomplete="off"
-                            >
-
-                            <button
-                                class="send-button"
-                                type="submit"
-                                aria-label="Send message"
-                            >
-                                ↑
-                            </button>
+                            <input type="text" id="chatInput"
+                                   placeholder="Ask about an incident or order..."
+                                   autocomplete="off">
+                            <button class="send-button" type="submit" aria-label="Send message">↑</button>
                         </form>
 
                     </div>
 
                     <div class="panel assistant-side">
-
                         <h3>Investigation capabilities</h3>
 
                         <div class="capability-item">
@@ -415,17 +454,14 @@
                                 <p>Keep operational changes under human control.</p>
                             </div>
                         </div>
-
                     </div>
 
                 </div>
-
             </section>
 
             <!-- KNOWLEDGE BASE -->
 
             <section class="page" id="page-knowledge">
-
                 <div class="section-intro">
                     <div>
                         <h2>Knowledge Base</h2>
@@ -433,18 +469,14 @@
                             Operational runbooks available to the investigation engine.
                         </p>
                     </div>
-
                     <span class="count-badge">4 RUNBOOKS</span>
                 </div>
-
                 <div class="knowledge-grid" id="knowledgeGrid"></div>
-
             </section>
 
             <!-- INCIDENT HISTORY -->
 
             <section class="page" id="page-history">
-
                 <div class="section-intro">
                     <div>
                         <h2>Incident History</h2>
@@ -467,7 +499,6 @@
                                     <th></th>
                                 </tr>
                             </thead>
-
                             <tbody id="historyTable"></tbody>
                         </table>
                     </div>
@@ -477,7 +508,6 @@
                     Incident history reflects the records currently returned by the backend.
                     Long-term persistence depends on the configured database storage.
                 </p>
-
             </section>
 
         </div>
@@ -488,7 +518,6 @@
                 <span class="footer-separator">·</span>
                 Operations Intelligence Platform
             </span>
-
             <span>
                 AI-powered operations investigation
                 <span class="footer-separator">·</span>
@@ -497,13 +526,11 @@
         </footer>
 
     </main>
-
 </div>
 
 <!-- INCIDENT DETAIL MODAL -->
 
 <div class="modal-backdrop" id="incidentModal">
-
     <div class="modal">
 
         <div class="modal-header">
@@ -511,29 +538,21 @@
                 <span class="eyebrow">INCIDENT DETAILS</span>
                 <h2 id="modalTitle">Incident</h2>
             </div>
-
-            <button class="close-button" id="closeModal" aria-label="Close">
-                ×
-            </button>
+            <button class="close-button" id="closeModal" aria-label="Close">×</button>
         </div>
 
         <div id="modalContent"></div>
 
         <div class="modal-footer">
-            <button class="secondary-button" id="modalCloseButton">
-                Close
-            </button>
-
+            <button class="secondary-button" id="modalCloseButton">Close</button>
             <button class="primary-button" id="investigateFromModal">
                 Open AI Assistant →
             </button>
         </div>
 
     </div>
-
 </div>
 
 <script src="script.js"></script>
-
 </body>
 </html>
