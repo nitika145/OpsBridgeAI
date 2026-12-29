@@ -5,11 +5,13 @@
 
 const API_BASE_URL = "https://opsbridgeai.onrender.com";
 
-// Sample data is shown only if the backend cannot be reached.
 const demoIncidents = [
     {
-        id: "EXC-0001", order: "ORD-1002", type: "DUPLICATE_DISPATCH",
-        risk: "HIGH", status: "Demo data",
+        id: "EXC-0001",
+        order: "ORD-1002",
+        type: "DUPLICATE_DISPATCH",
+        risk: "HIGH",
+        status: "Demo data",
         summary: "Two dispatch records exist for the same order.",
         evidence: ["Ordered quantity: 50", "Available inventory: 50", "Total dispatched quantity: 100"],
         cause: "Possible duplicate dispatch transactions or repeated records.",
@@ -17,8 +19,11 @@ const demoIncidents = [
         runbook: "KB001"
     },
     {
-        id: "EXC-0002", order: "ORD-1001", type: "QUANTITY_MISMATCH",
-        risk: "HIGH", status: "Demo data",
+        id: "EXC-0002",
+        order: "ORD-1001",
+        type: "QUANTITY_MISMATCH",
+        risk: "HIGH",
+        status: "Demo data",
         summary: "Dispatched quantity is lower than ordered quantity.",
         evidence: ["Ordered quantity: 100", "Available inventory: 100", "Total dispatched quantity: 80"],
         cause: "Possible partial dispatch or missing dispatch records.",
@@ -26,8 +31,11 @@ const demoIncidents = [
         runbook: "KB002"
     },
     {
-        id: "EXC-0003", order: "ORD-1002", type: "OVER_DISPATCH",
-        risk: "CRITICAL", status: "Demo data",
+        id: "EXC-0003",
+        order: "ORD-1002",
+        type: "OVER_DISPATCH",
+        risk: "CRITICAL",
+        status: "Demo data",
         summary: "Total dispatched quantity exceeds the ordered quantity.",
         evidence: ["Ordered quantity: 50", "Available inventory: 50", "Total dispatched quantity: 100"],
         cause: "Possible duplicate dispatch or missing quantity validation.",
@@ -35,8 +43,11 @@ const demoIncidents = [
         runbook: "KB003"
     },
     {
-        id: "EXC-0004", order: "ORD-1005", type: "QUANTITY_MISMATCH",
-        risk: "HIGH", status: "Demo data",
+        id: "EXC-0004",
+        order: "ORD-1005",
+        type: "QUANTITY_MISMATCH",
+        risk: "HIGH",
+        status: "Demo data",
         summary: "No dispatch quantity has been recorded for this order.",
         evidence: ["Ordered quantity: 60", "Available inventory: 60", "Total dispatched quantity: 0"],
         cause: "Possible pending dispatch or missing transaction.",
@@ -44,8 +55,11 @@ const demoIncidents = [
         runbook: "KB002"
     },
     {
-        id: "EXC-0005", order: "ORD-9999", type: "UNKNOWN_ORDER",
-        risk: "CRITICAL", status: "Demo data",
+        id: "EXC-0005",
+        order: "ORD-9999",
+        type: "UNKNOWN_ORDER",
+        risk: "CRITICAL",
+        status: "Demo data",
         summary: "A dispatch record references an order that does not exist in the order registry.",
         evidence: ["Dispatch order ID: ORD-9999", "Dispatched quantity: 20", "Matching order record: Not found"],
         cause: "Possible incorrect order reference or data synchronization issue.",
@@ -58,15 +72,38 @@ let incidents = [...demoIncidents];
 let usingLiveData = false;
 let selectedIncidentId = null;
 
+const uploadedDatasets = new Set();
+
 const runbooks = [
-    { id: "KB001", title: "Duplicate Dispatch", description: "Investigate repeated dispatch transactions, transaction IDs and shipment records.", tag: "Dispatch integrity" },
-    { id: "KB002", title: "Quantity Mismatch", description: "Compare ordered, available and dispatched quantities to identify missing or partial records.", tag: "Data validation" },
-    { id: "KB003", title: "Over Dispatch", description: "Investigate dispatch quantities exceeding the approved order quantity.", tag: "Operational risk" },
-    { id: "KB004", title: "Unknown Order", description: "Investigate dispatch references that cannot be matched to the order registry.", tag: "Data integrity" }
+    {
+        id: "KB001",
+        title: "Duplicate Dispatch",
+        description: "Investigate repeated dispatch transactions, transaction IDs and shipment records.",
+        tag: "Dispatch integrity"
+    },
+    {
+        id: "KB002",
+        title: "Quantity Mismatch",
+        description: "Compare ordered, available and dispatched quantities to identify missing or partial records.",
+        tag: "Data validation"
+    },
+    {
+        id: "KB003",
+        title: "Over Dispatch",
+        description: "Investigate dispatch quantities exceeding the approved order quantity.",
+        tag: "Operational risk"
+    },
+    {
+        id: "KB004",
+        title: "Unknown Order",
+        description: "Investigate dispatch references that cannot be matched to the order registry.",
+        tag: "Data integrity"
+    }
 ];
 
 const pageNames = {
     overview: "Overview",
+    data: "Data Management",
     incidents: "Incident Monitoring",
     investigation: "AI Investigation",
     knowledge: "Knowledge Base",
@@ -146,7 +183,11 @@ function normalizeIncident(record) {
     const actions = ai.recommended_actions || record.recommended_actions || [];
     const evidence = ai.evidence_analysis || record.evidence || [];
 
-    const possibleCauses = record.possible_causes || [];
+    const possibleCauses = Array.isArray(record.possible_causes)
+        ? record.possible_causes
+        : [];
+
+    const runbookReferences = normalizeRunbooks(referenced);
 
     return {
         id: record.exception_id || record.id ||
@@ -178,8 +219,8 @@ function normalizeIncident(record) {
 
         actions: toDisplayList(actions),
 
-        runbook: normalizeRunbooks(referenced) !== "See retrieved runbooks"
-            ? normalizeRunbooks(referenced)
+        runbook: runbookReferences !== "See retrieved runbooks"
+            ? runbookReferences
             : (record.runbook || "See retrieved runbooks"),
 
         aiAnalysis: ai
@@ -192,11 +233,52 @@ function normalizeIncident(record) {
 
 function setConnectionStatus(message, isOnline) {
     const element = document.getElementById("connectionStatus");
+    const dot = document.getElementById("connectionDot");
+    const topStatus = document.getElementById("topConnectionStatus");
+    const topDot = document.getElementById("topConnectionDot");
+    const description = document.getElementById("connectionDescription");
+    const aiStatus = document.getElementById("aiBackendStatus");
+    const aiNotice = document.getElementById("aiNotice");
 
     if (element) {
         element.textContent = message;
         element.classList.toggle("online", Boolean(isOnline));
         element.classList.toggle("offline", !isOnline);
+    }
+
+    [dot, topDot].forEach(item => {
+        if (item) {
+            item.classList.toggle("online", Boolean(isOnline));
+            item.classList.toggle("offline", !isOnline);
+        }
+    });
+
+    if (topStatus) {
+        topStatus.textContent = isOnline ? "CONNECTED" : "OFFLINE";
+    }
+
+    if (description) {
+        description.textContent = isOnline
+            ? "Connected to the OpsBridge AI API."
+            : "Backend unavailable. Demo data may be displayed.";
+    }
+
+    if (aiStatus) {
+        aiStatus.textContent = isOnline ? "BACKEND CONNECTED" : "BACKEND OFFLINE";
+    }
+
+    if (aiNotice) {
+        aiNotice.textContent = isOnline
+            ? "The backend is reachable. AI chat requests are available."
+            : "The backend is currently unavailable.";
+    }
+
+    const sourceNotice = document.getElementById("dataSourceNotice");
+
+    if (sourceNotice) {
+        sourceNotice.textContent = isOnline
+            ? "Live operational data loaded from the OpsBridge AI backend."
+            : "Backend unavailable. Displaying demonstration data.";
     }
 
     console.info(`[OpsBridge API] ${message}`);
@@ -216,9 +298,7 @@ async function loadRealIncidents() {
         const payload = await response.json();
 
         if (!Array.isArray(payload.incidents)) {
-            throw new Error(
-                "The /incidents response did not contain an incidents array."
-            );
+            throw new Error("The /incidents response did not contain an incidents array.");
         }
 
         incidents = payload.incidents.map(normalizeIncident);
@@ -274,8 +354,7 @@ function navigateTo(page) {
 
     if (breadcrumb) breadcrumb.textContent = pageNames[page];
 
-    const sidebar = document.getElementById("sidebar");
-    if (sidebar) sidebar.classList.remove("open");
+    document.getElementById("sidebar")?.classList.remove("open");
 
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -292,13 +371,10 @@ document.querySelectorAll("[data-navigate]").forEach(button => {
     );
 });
 
-const mobileMenu = document.getElementById("mobileMenu");
-
-if (mobileMenu) {
-    mobileMenu.addEventListener("click", () => {
+document.getElementById("mobileMenu")
+    ?.addEventListener("click", () => {
         document.getElementById("sidebar")?.classList.toggle("open");
     });
-}
 
 // ==========================================
 // METRICS AND CHARTS
@@ -590,12 +666,11 @@ function renderKnowledge() {
 
 // ==========================================
 // LIVE AI ASSISTANT
-// Requires POST /chat on the FastAPI backend.
 // ==========================================
 
 function addChatMessage(text, sender) {
     const chatArea = document.getElementById("chatArea");
-    if (!chatArea) return;
+    if (!chatArea) return null;
 
     const message = document.createElement("div");
     message.className = `chat-message ${sender}-message`;
@@ -618,6 +693,8 @@ function addChatMessage(text, sender) {
 
     chatArea.appendChild(message);
     chatArea.scrollTop = chatArea.scrollHeight;
+
+    return paragraph;
 }
 
 async function askLiveAssistant(question) {
@@ -662,34 +739,18 @@ if (chatForm) {
 
         const submitButton = chatForm.querySelector('button[type="submit"]');
 
-        if (submitButton) {
-            submitButton.disabled = true;
-        }
+        if (submitButton) submitButton.disabled = true;
 
-        let statusParagraph = null;
+        const statusParagraph = addChatMessage(
+            "Investigating with the live OpsBridge AI agent…",
+            "assistant"
+        );
 
         try {
-            addChatMessage(
-                "Investigating with the live OpsBridge AI agent…",
-                "assistant"
-            );
-
-            const messages = document.querySelectorAll(
-                "#chatArea .assistant-message"
-            );
-
-            const lastMessage = messages[messages.length - 1];
-
-            statusParagraph = lastMessage?.querySelector(
-                ".message-content p"
-            );
-
             const answer = await askLiveAssistant(question);
 
             if (statusParagraph) {
                 statusParagraph.textContent = answer;
-            } else {
-                addChatMessage(answer, "assistant");
             }
 
         } catch (error) {
@@ -698,17 +759,10 @@ if (chatForm) {
             if (statusParagraph) {
                 statusParagraph.textContent =
                     `Live AI request failed. ${error.message}`;
-            } else {
-                addChatMessage(
-                    `Live AI request failed. ${error.message}`,
-                    "assistant"
-                );
             }
 
         } finally {
-            if (submitButton) {
-                submitButton.disabled = false;
-            }
+            if (submitButton) submitButton.disabled = false;
         }
     });
 }
@@ -720,10 +774,167 @@ document.querySelectorAll("[data-question]").forEach(button => {
         if (!input) return;
 
         input.value = button.dataset.question;
-
         document.getElementById("chatForm")?.requestSubmit();
     });
 });
+
+// ==========================================
+// DATA MANAGEMENT — FILE UPLOAD
+// ==========================================
+
+async function uploadDataset(type, inputId, statusId, buttonId) {
+    const input = document.getElementById(inputId);
+    const status = document.getElementById(statusId);
+    const button = document.getElementById(buttonId);
+
+    if (!input || !input.files || !input.files.length) {
+        if (status) status.textContent = "Please select a file first.";
+        return;
+    }
+
+    const file = input.files[0];
+
+    const allowedExtensions = [".csv", ".xlsx", ".xls", ".json"];
+    const extension = file.name.toLowerCase().slice(file.name.lastIndexOf("."));
+
+    if (!allowedExtensions.includes(extension)) {
+        if (status) status.textContent = "Unsupported file format.";
+        return;
+    }
+
+    if (file.size > 15 * 1024 * 1024) {
+        if (status) status.textContent = "File exceeds the 15 MB limit.";
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append("dataset_type", type);
+    formData.append("file", file);
+
+    if (button) button.disabled = true;
+    if (status) status.textContent = "Uploading...";
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/datasets/upload`, {
+            method: "POST",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.detail || "Upload failed.");
+        }
+
+        uploadedDatasets.add(type);
+
+        if (status) {
+            status.textContent =
+                `Uploaded successfully · ${result.rows} rows`;
+        }
+
+        updateUploadReadiness();
+
+    } catch (error) {
+        uploadedDatasets.delete(type);
+
+        if (status) {
+            status.textContent = `Upload failed: ${error.message}`;
+        }
+
+        updateUploadReadiness();
+        console.error(`Upload ${type} failed:`, error);
+
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
+function updateUploadReadiness() {
+    const status = document.getElementById("analysisStatus");
+    const analyseButton = document.getElementById("analyseUploadedData");
+
+    const required = ["orders", "inventory", "dispatch"];
+    const remaining = required.filter(type => !uploadedDatasets.has(type));
+
+    if (status) {
+        status.textContent = remaining.length
+            ? `Still required: ${remaining.join(", ")}`
+            : "All three datasets uploaded. Ready for analysis.";
+    }
+
+    if (analyseButton) {
+        analyseButton.disabled = remaining.length !== 0;
+    }
+}
+
+document.getElementById("uploadOrders")
+    ?.addEventListener("click", () =>
+        uploadDataset("orders", "ordersFile", "ordersStatus", "uploadOrders")
+    );
+
+document.getElementById("uploadInventory")
+    ?.addEventListener("click", () =>
+        uploadDataset("inventory", "inventoryFile", "inventoryStatus", "uploadInventory")
+    );
+
+document.getElementById("uploadDispatch")
+    ?.addEventListener("click", () =>
+        uploadDataset("dispatch", "dispatchFile", "dispatchStatus", "uploadDispatch")
+    );
+
+document.getElementById("analyseUploadedData")
+    ?.addEventListener("click", async () => {
+        const status = document.getElementById("analysisStatus");
+        const button = document.getElementById("analyseUploadedData");
+
+        if (uploadedDatasets.size !== 3) {
+            if (status) {
+                status.textContent =
+                    "Please upload orders, inventory and dispatch first.";
+            }
+            return;
+        }
+
+        button.disabled = true;
+
+        if (status) status.textContent = "Analysing uploaded data...";
+
+        try {
+            const response = await fetch(
+                `${API_BASE_URL}/datasets/analyze`,
+                {
+                    method: "POST",
+                    headers: { "Accept": "application/json" }
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.detail || "Analysis failed.");
+            }
+
+            if (status) {
+                status.textContent =
+                    `Analysis complete · ${result.orders_checked} orders checked · ${result.exceptions_detected} exceptions detected.`;
+            }
+
+            await loadRealIncidents();
+            navigateTo("incidents");
+
+        } catch (error) {
+            console.error("Dataset analysis failed:", error);
+
+            if (status) {
+                status.textContent = `Analysis failed: ${error.message}`;
+            }
+
+        } finally {
+            button.disabled = false;
+            updateUploadReadiness();
+        }
+    });
 
 // ==========================================
 // REFRESH AND INITIALIZE
@@ -742,6 +953,7 @@ function refreshDashboard() {
 function initializeDashboard() {
     refreshDashboard();
     loadRealIncidents();
+    updateUploadReadiness();
 }
 
 initializeDashboard();
