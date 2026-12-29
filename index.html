@@ -1,0 +1,348 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="OpsBridge AI - Operations investigation and intelligence platform">
+    <title>OpsBridge AI | Operations Intelligence</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="app-shell">
+
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="brand-icon">O</div>
+            <div>
+                <div class="brand-name">OpsBridge<span> AI</span></div>
+                <div class="brand-caption">OPERATIONS INTELLIGENCE</div>
+            </div>
+        </div>
+
+        <div class="workspace-label">WORKSPACE</div>
+
+        <nav class="navigation">
+            <button class="nav-item active" data-page="overview">
+                <span class="nav-icon">▦</span> Overview
+            </button>
+            <button class="nav-item" data-page="incidents">
+                <span class="nav-icon">◈</span> Incident Monitoring
+                <span class="nav-count" id="navIncidentCount">5</span>
+            </button>
+            <button class="nav-item" data-page="investigation">
+                <span class="nav-icon">✳</span> AI Investigation
+            </button>
+            <button class="nav-item" data-page="knowledge">
+                <span class="nav-icon">▤</span> Knowledge Base
+            </button>
+            <button class="nav-item" data-page="history">
+                <span class="nav-icon">◷</span> Incident History
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="connection-card">
+                <div class="connection-heading">
+                    <span class="status-dot"></span>
+                    Frontend Demo
+                </div>
+                <p>Sample operational data loaded. AI backend connection pending.</p>
+            </div>
+            <div class="user-profile">
+                <div class="avatar">OB</div>
+                <div>
+                    <div class="profile-name">Operations Team</div>
+                    <div class="profile-role">Administrator</div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-area">
+
+        <header class="topbar">
+            <div class="topbar-left">
+                <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation">☰</button>
+                <div>
+                    <div class="breadcrumb">Workspace <span>/</span> <strong id="pageBreadcrumb">Overview</strong></div>
+                    <div class="page-heading" id="pageHeading">Operations Overview</div>
+                </div>
+            </div>
+            <div class="topbar-right">
+                <span class="environment-badge"><span class="status-dot"></span> DEMO ENVIRONMENT</span>
+                <div class="top-avatar">OB</div>
+            </div>
+        </header>
+
+        <div class="content">
+
+            <!-- OVERVIEW -->
+            <section class="page active" id="page-overview">
+
+                <div class="welcome-row">
+                    <div>
+                        <h2>Operations at a glance</h2>
+                        <p class="muted">Monitor exceptions, investigate operational risks and explore system evidence.</p>
+                    </div>
+                    <button class="primary-button" data-navigate="incidents">View incidents <span>→</span></button>
+                </div>
+
+                <div class="demo-notice">
+                    <span>ⓘ</span>
+                    Demonstration mode: displaying sample order, inventory and dispatch records.
+                </div>
+
+                <div class="metric-grid">
+                    <div class="metric-card">
+                        <div class="metric-top"><span>Total incidents</span><span class="metric-symbol purple">◈</span></div>
+                        <div class="metric-value" id="totalIncidents">5</div>
+                        <div class="metric-foot">Detected exceptions</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-top"><span>Critical incidents</span><span class="metric-symbol red">⚠</span></div>
+                        <div class="metric-value" id="criticalIncidents">2</div>
+                        <div class="metric-foot"><span class="red-text">Requires priority review</span></div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-top"><span>High-risk incidents</span><span class="metric-symbol orange">▲</span></div>
+                        <div class="metric-value" id="highIncidents">3</div>
+                        <div class="metric-foot">Requires investigation</div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-top"><span>Affected orders</span><span class="metric-symbol blue">▣</span></div>
+                        <div class="metric-value" id="affectedOrders">4</div>
+                        <div class="metric-foot">Unique order references</div>
+                    </div>
+                </div>
+
+                <div class="overview-grid">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div>
+                                <h3>Incident distribution</h3>
+                                <p class="muted">Incidents grouped by risk level</p>
+                            </div>
+                        </div>
+                        <div class="chart-area" id="riskChart"></div>
+                        <div class="chart-legend">
+                            <span><i class="legend-dot critical-dot"></i> Critical</span>
+                            <span><i class="legend-dot high-dot"></i> High</span>
+                            <span><i class="legend-dot medium-dot"></i> Medium</span>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div>
+                                <h3>Exception categories</h3>
+                                <p class="muted">Detected operational patterns</p>
+                            </div>
+                        </div>
+                        <div class="category-list" id="categoryList"></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Recent incidents</h3>
+                            <p class="muted">Latest detected operational exceptions</p>
+                        </div>
+                        <button class="text-button" data-navigate="incidents">View all →</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>INCIDENT</th>
+                                    <th>ORDER</th>
+                                    <th>EXCEPTION TYPE</th>
+                                    <th>RISK</th>
+                                    <th>STATUS</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentIncidents"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- INCIDENT MONITORING -->
+            <section class="page" id="page-incidents">
+                <div class="section-intro">
+                    <div>
+                        <h2>Incident Monitoring</h2>
+                        <p class="muted">Review detected exceptions and inspect operational evidence.</p>
+                    </div>
+                </div>
+
+                <div class="filter-row">
+                    <input type="search" id="incidentSearch" placeholder="Search incident or order ID...">
+                    <select id="riskFilter">
+                        <option value="ALL">All risk levels</option>
+                        <option value="CRITICAL">Critical</option>
+                        <option value="HIGH">High</option>
+                        <option value="MEDIUM">Medium</option>
+                    </select>
+                    <select id="typeFilter">
+                        <option value="ALL">All exception types</option>
+                        <option value="DUPLICATE_DISPATCH">Duplicate dispatch</option>
+                        <option value="QUANTITY_MISMATCH">Quantity mismatch</option>
+                        <option value="OVER_DISPATCH">Over dispatch</option>
+                        <option value="UNKNOWN_ORDER">Unknown order</option>
+                    </select>
+                </div>
+
+                <div class="panel">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>INCIDENT ID</th>
+                                    <th>ORDER ID</th>
+                                    <th>EXCEPTION</th>
+                                    <th>RISK</th>
+                                    <th>STATUS</th>
+                                    <th>ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="incidentTable"></tbody>
+                        </table>
+                    </div>
+                    <div class="table-footer" id="incidentCount"></div>
+                </div>
+            </section>
+
+            <!-- AI INVESTIGATION -->
+            <section class="page" id="page-investigation">
+                <div class="section-intro">
+                    <div>
+                        <h2>AI Investigation Assistant</h2>
+                        <p class="muted">Explore operational incidents using an AI-assisted investigation workflow.</p>
+                    </div>
+                    <span class="backend-badge">BACKEND PENDING</span>
+                </div>
+
+                <div class="investigation-layout">
+                    <div class="panel assistant-panel">
+                        <div class="assistant-header">
+                            <div class="assistant-icon">✳</div>
+                            <div>
+                                <h3>OpsBridge Copilot</h3>
+                                <p class="muted">Operations investigation assistant</p>
+                            </div>
+                        </div>
+
+                        <div class="demo-notice">
+                            <span>ⓘ</span>
+                            Demo mode: connect the Python/Groq agent to enable real AI responses.
+                        </div>
+
+                        <div class="chat-area" id="chatArea">
+                            <div class="chat-message assistant-message">
+                                <div class="chat-avatar">✳</div>
+                                <div class="message-content">
+                                    <strong>OpsBridge Assistant</strong>
+                                    <p>Hello! I can help you explore the sample operational incidents. Select an incident or ask about an order.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="suggestion-row">
+                            <button class="suggestion" data-question="Investigate ORD-1002">Investigate ORD-1002</button>
+                            <button class="suggestion" data-question="Show critical incidents">Show critical incidents</button>
+                        </div>
+
+                        <form id="chatForm" class="chat-input-row">
+                            <input type="text" id="chatInput" placeholder="Ask about an incident or order..." autocomplete="off">
+                            <button class="send-button" type="submit" aria-label="Send message">↑</button>
+                        </form>
+                    </div>
+
+                    <div class="panel assistant-side">
+                        <h3>Investigation capabilities</h3>
+                        <div class="capability-item"><span>01</span><div><strong>Evidence inspection</strong><p>Review order, inventory and dispatch records.</p></div></div>
+                        <div class="capability-item"><span>02</span><div><strong>Knowledge retrieval</strong><p>Find relevant operational troubleshooting procedures.</p></div></div>
+                        <div class="capability-item"><span>03</span><div><strong>Root-cause analysis</strong><p>Generate evidence-based explanations and recommendations.</p></div></div>
+                        <div class="capability-item"><span>04</span><div><strong>Human approval</strong><p>Keep operational changes under human control.</p></div></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- KNOWLEDGE BASE -->
+            <section class="page" id="page-knowledge">
+                <div class="section-intro">
+                    <div>
+                        <h2>Knowledge Base</h2>
+                        <p class="muted">Operational runbooks available to the investigation engine.</p>
+                    </div>
+                    <span class="count-badge">4 RUNBOOKS</span>
+                </div>
+                <div class="knowledge-grid" id="knowledgeGrid"></div>
+            </section>
+
+            <!-- INCIDENT HISTORY -->
+            <section class="page" id="page-history">
+                <div class="section-intro">
+                    <div>
+                        <h2>Incident History</h2>
+                        <p class="muted">Browse the sample investigation records stored in this demonstration.</p>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>INCIDENT</th>
+                                    <th>ORDER</th>
+                                    <th>EXCEPTION</th>
+                                    <th>RISK</th>
+                                    <th>STATUS</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTable"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <p class="muted history-note">Note: These records are sample data. Persistent database-backed incident history will be integrated later.</p>
+            </section>
+
+        </div>
+
+        <footer class="footer">
+            <span>OpsBridge AI <span class="footer-separator">·</span> Operations Intelligence Platform</span>
+            <span>Frontend prototype <span class="footer-separator">·</span> v0.1</span>
+        </footer>
+
+    </main>
+</div>
+
+<!-- INCIDENT DETAIL MODAL -->
+<div class="modal-backdrop" id="incidentModal">
+    <div class="modal">
+        <div class="modal-header">
+            <div>
+                <span class="eyebrow">INCIDENT DETAILS</span>
+                <h2 id="modalTitle">Incident</h2>
+            </div>
+            <button class="close-button" id="closeModal" aria-label="Close">×</button>
+        </div>
+        <div id="modalContent"></div>
+        <div class="modal-footer">
+            <button class="secondary-button" id="modalCloseButton">Close</button>
+            <button class="primary-button" id="investigateFromModal">Open AI Assistant →</button>
+        </div>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
