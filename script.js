@@ -6,7 +6,6 @@
 // Replace this URL if your Colab runtime generates a different proxy URL.
 // Keep the URL here only for temporary development. It is not an API secret.
 const API_BASE_URL = "https://8000-m-s-use4c0-3793h9gs0xgnz-c.us-east4.prod.r.colab.dev";
-
 // Sample data is shown only if the backend cannot be reached.
 const demoIncidents = [
     {
