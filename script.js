@@ -3,9 +3,8 @@
 // OPSBRIDGE AI — LIVE FRONTEND APPLICATION
 // ==========================================
 
-// Replace this URL if your Colab runtime generates a different proxy URL.
-// Keep the URL here only for temporary development. It is not an API secret.
 const API_BASE_URL = "https://opsbridgeai.onrender.com";
+
 // Sample data is shown only if the backend cannot be reached.
 const demoIncidents = [
     {
@@ -74,43 +73,132 @@ const pageNames = {
     history: "Incident History"
 };
 
+// ==========================================
+// DATA NORMALIZATION HELPERS
+// ==========================================
+
 function escapeHTML(value) {
     return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
     })[char]);
+}
+
+function toDisplayList(value) {
+    if (value === null || value === undefined) return [];
+
+    if (Array.isArray(value)) {
+        return value.flatMap(item => toDisplayList(item));
+    }
+
+    if (typeof value === "object") {
+        const result = [];
+
+        if (Array.isArray(value.facts)) {
+            result.push(...value.facts.map(String));
+        }
+
+        if (Array.isArray(value.hypotheses)) {
+            result.push(
+                ...value.hypotheses.map(item => `Hypothesis: ${item}`)
+            );
+        }
+
+        if (result.length) return result;
+
+        if (value.id || value.topic) {
+            return [`${value.id || ""} ${value.topic || ""}`.trim()];
+        }
+
+        return [JSON.stringify(value)];
+    }
+
+    return [String(value)];
+}
+
+function normalizeRunbooks(referenced) {
+    if (!Array.isArray(referenced) || referenced.length === 0) {
+        return "See retrieved runbooks";
+    }
+
+    return referenced.map(book => {
+        if (typeof book === "string") return book;
+
+        if (book && typeof book === "object") {
+            return `${book.id || ""} ${book.topic || book.title || ""}`.trim();
+        }
+
+        return String(book);
+    }).filter(Boolean).join(", ");
 }
 
 function normalizeIncident(record) {
     const ai = record.ai_analysis || {};
-    const risk = String(ai.risk_level || record.severity || "MEDIUM").toUpperCase();
+
+    const risk = String(
+        ai.risk_level || record.severity || "MEDIUM"
+    ).toUpperCase();
+
     const referenced = ai.referenced_runbooks || [];
     const actions = ai.recommended_actions || record.recommended_actions || [];
     const evidence = ai.evidence_analysis || record.evidence || [];
 
+    const possibleCauses = record.possible_causes || [];
+
     return {
-        id: record.exception_id || record.id || `INC-${record.incident_number || "UNKNOWN"}`,
+        id: record.exception_id || record.id ||
+            `INC-${record.incident_number || "UNKNOWN"}`,
+
         order: record.order_id || record.order || "Unknown order",
+
         type: record.exception_type || record.type || "UNCLASSIFIED",
-        risk: ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(risk) ? risk : "MEDIUM",
-        status: ai.requires_human_approval ? "Human Review Required" : "AI Investigation Available",
-        summary: ai.incident_summary || record.explanation || record.summary || "No AI summary is available.",
-        evidence: Array.isArray(evidence) ? evidence : [String(evidence)],
-        cause: ai.likely_root_cause || record.possible_causes?.join("; ") || record.cause || "No possible cause recorded.",
-        actions: Array.isArray(actions) ? actions : [String(actions)],
-        runbook: Array.isArray(referenced) && referenced.length
-            ? referenced.join(", ")
+
+        risk: ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(risk)
+            ? risk
+            : "MEDIUM",
+
+        status: ai.requires_human_approval
+            ? "Human Review Required"
+            : "AI Investigation Available",
+
+        summary: ai.incident_summary ||
+            record.explanation ||
+            record.summary ||
+            "No AI summary is available.",
+
+        evidence: toDisplayList(evidence),
+
+        cause: ai.likely_root_cause ||
+            possibleCauses.join("; ") ||
+            record.cause ||
+            "No possible cause recorded.",
+
+        actions: toDisplayList(actions),
+
+        runbook: normalizeRunbooks(referenced) !== "See retrieved runbooks"
+            ? normalizeRunbooks(referenced)
             : (record.runbook || "See retrieved runbooks"),
+
         aiAnalysis: ai
     };
 }
 
+// ==========================================
+// BACKEND CONNECTION
+// ==========================================
+
 function setConnectionStatus(message, isOnline) {
     const element = document.getElementById("connectionStatus");
+
     if (element) {
         element.textContent = message;
         element.classList.toggle("online", Boolean(isOnline));
         element.classList.toggle("offline", !isOnline);
     }
+
     console.info(`[OpsBridge API] ${message}`);
 }
 
@@ -128,22 +216,31 @@ async function loadRealIncidents() {
         const payload = await response.json();
 
         if (!Array.isArray(payload.incidents)) {
-            throw new Error("The /incidents response did not contain an incidents array.");
+            throw new Error(
+                "The /incidents response did not contain an incidents array."
+            );
         }
 
         incidents = payload.incidents.map(normalizeIncident);
         usingLiveData = true;
 
-        setConnectionStatus(`Connected · ${incidents.length} live incidents`, true);
+        setConnectionStatus(
+            `Connected · ${incidents.length} live incidents`,
+            true
+        );
+
         refreshDashboard();
 
     } catch (error) {
         usingLiveData = false;
         incidents = [...demoIncidents];
 
-        setConnectionStatus("Backend unavailable · showing demo data", false);
-        console.error("Could not load live incidents:", error);
+        setConnectionStatus(
+            "Backend unavailable · showing demo data",
+            false
+        );
 
+        console.error("Could not load live incidents:", error);
         refreshDashboard();
     }
 }
@@ -344,7 +441,8 @@ function renderIncidentTable() {
     const count = document.getElementById("incidentCount");
 
     if (count) {
-        count.textContent = `Showing ${filtered.length} of ${incidents.length} incidents`;
+        count.textContent =
+            `Showing ${filtered.length} of ${incidents.length} incidents`;
     }
 }
 
@@ -393,7 +491,9 @@ function openIncident(id) {
             <div class="detail-section">
                 <h4>Available evidence</h4>
                 <ul>
-                    ${incident.evidence.map(item => `<li>${escapeHTML(item)}</li>`).join("")}
+                    ${incident.evidence.map(item =>
+                        `<li>${escapeHTML(item)}</li>`
+                    ).join("")}
                 </ul>
             </div>
 
@@ -405,7 +505,9 @@ function openIncident(id) {
             <div class="detail-section">
                 <h4>Recommended investigation steps</h4>
                 <ul>
-                    ${incident.actions.map(item => `<li>${escapeHTML(item)}</li>`).join("")}
+                    ${incident.actions.map(item =>
+                        `<li>${escapeHTML(item)}</li>`
+                    ).join("")}
                 </ul>
             </div>
 
@@ -564,30 +666,28 @@ if (chatForm) {
             submitButton.disabled = true;
         }
 
+        let statusParagraph = null;
+
         try {
             addChatMessage(
                 "Investigating with the live OpsBridge AI agent…",
                 "assistant"
             );
 
-            const answer = await askLiveAssistant(question);
-
-            // Replace the temporary status message with the actual answer.
             const messages = document.querySelectorAll(
                 "#chatArea .assistant-message"
             );
 
             const lastMessage = messages[messages.length - 1];
 
-            const paragraph = lastMessage?.querySelector(
+            statusParagraph = lastMessage?.querySelector(
                 ".message-content p"
             );
 
-            if (
-                paragraph &&
-                paragraph.textContent.includes("Investigating with the live")
-            ) {
-                paragraph.textContent = answer;
+            const answer = await askLiveAssistant(question);
+
+            if (statusParagraph) {
+                statusParagraph.textContent = answer;
             } else {
                 addChatMessage(answer, "assistant");
             }
@@ -595,10 +695,15 @@ if (chatForm) {
         } catch (error) {
             console.error("Live AI chat failed:", error);
 
-            addChatMessage(
-                `Live AI is not available yet. ${error.message} Check that the FastAPI /chat endpoint is added and that the Colab runtime is still running.`,
-                "assistant"
-            );
+            if (statusParagraph) {
+                statusParagraph.textContent =
+                    `Live AI request failed. ${error.message}`;
+            } else {
+                addChatMessage(
+                    `Live AI request failed. ${error.message}`,
+                    "assistant"
+                );
+            }
 
         } finally {
             if (submitButton) {
