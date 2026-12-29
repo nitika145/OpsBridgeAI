@@ -1,306 +1,419 @@
 # OpsBridge AI
+### AI-Powered Operations Investigation, Intelligence and Automation Platform
 
-### AI-Powered Business Exception Investigation and Resolution Platform
+![Project Status](https://img.shields.io/badge/Status-Under%20Development-orange)
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![AI](https://img.shields.io/badge/AI-LLM%20%7C%20RAG%20%7C%20Agents-purple)
+![Node-RED](https://img.shields.io/badge/Automation-Node--RED-red)
+![License](https://img.shields.io/badge/License-MIT-green)
 
-[![Project Status](https://img.shields.io/badge/status-early%20development-orange)](https://github.com/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
-[![Node-RED](https://img.shields.io/badge/Integration-Node--RED-red)](https://nodered.org/)
+**OpsBridge AI** is an open-source initiative to build an intelligent operations assistant that connects business applications, APIs, databases and IoT systems with Generative AI.
 
-**OpsBridge AI** is an open-source initiative to develop an intelligent operational exception management platform that helps businesses detect inconsistencies across connected systems, investigate their causes and recommend corrective actions.
+The platform aims to help operations and technical teams detect problems, investigate incidents, retrieve relevant technical knowledge, understand possible causes and recommend corrective actions through an AI-powered conversational interface.
 
-Modern businesses operate across multiple applications, databases, APIs and operational platforms. When these systems exchange information, inconsistencies can occur due to failed integrations, delayed updates, missing records, duplicate transactions or incorrect data.
-
-Identifying these problems is only part of the challenge. Understanding why they happened and deciding how to resolve them often requires manual investigation.
-
-OpsBridge AI aims to bring these activities into one unified platform.
+Rather than functioning as a basic chatbot, OpsBridge AI combines application integration, LLMs, Retrieval-Augmented Generation (RAG), AI agents, tool calling and workflow automation to solve practical operational problems.
 
 ---
 
 ## 1. The Problem
 
-Consider a business processing customer orders through separate order management, inventory and dispatch systems.
+Modern business and industrial environments depend on multiple interconnected systems:
 
-An order may contain:
+- IoT devices and gateways
+- REST APIs and databases
+- Application and production support platforms
+- MQTT and other communication protocols
+- Monitoring and logging systems
+- Business applications and operational workflows
 
-| System | Order ID | Quantity | Status |
-|---|---|---:|---|
-| Order Management | ORD-1001 | 100 | Confirmed |
-| Inventory | ORD-1001 | 100 | Available |
-| Dispatch | ORD-1001 | 80 | Dispatched |
+When something fails, engineers often need to investigate multiple platforms manually.
 
-The systems contain inconsistent information.
+For example:
 
-A conventional validation process may identify the quantity mismatch, but an operations employee still needs to investigate:
+- An IoT device stops sending telemetry.
+- An MQTT connection is established but no messages arrive.
+- An API integration starts returning errors.
+- Data becomes inconsistent between applications.
+- A production application experiences unexpected failures.
+- Technical documentation and troubleshooting instructions are spread across different sources.
 
-- Why were only 80 units dispatched?
-- Is the remaining quantity pending?
-- Did an integration fail?
-- Is there a missing dispatch transaction?
-- Which records provide evidence of the issue?
-- What action should be taken?
+Traditional monitoring can identify failures, but it does not necessarily explain the issue or help engineers investigate it.
 
-OpsBridge AI is designed to help answer these questions systematically.
+**OpsBridge AI aims to connect operational data with intelligent investigation and actionable assistance.**
 
-## 2. Project Objectives
+---
 
-The platform aims to:
+## 2. Project Vision
 
-- Integrate data from multiple business applications.
-- Continuously validate data consistency.
-- Detect missing, duplicate and inconsistent records.
-- Correlate related information across systems.
-- Investigate operational exceptions using available evidence.
-- Use AI to explain findings and suggest possible resolutions.
-- Provide human-approved resolution workflows.
-- Maintain traceable investigation and resolution records.
+Develop an AI-powered operations assistant capable of:
 
-## 3. Proposed Architecture
+1. Connecting to different business and industrial systems.
+2. Collecting operational data, events, logs and application information.
+3. Detecting anomalies and operational exceptions.
+4. Retrieving relevant information from technical documentation.
+5. Using LLMs to interpret findings and generate explanations.
+6. Using AI agents to interact with approved application tools.
+7. Recommending corrective actions.
+8. Automating approved operational workflows.
+9. Maintaining investigation history and supporting evidence.
 
-OpsBridge AI follows a modular architecture in which integration, validation, investigation, AI and presentation are separate components.
+---
+
+## 3. Proposed System Architecture
 
 ```text
-       BUSINESS DATA SOURCES
-   ┌─────────┬──────────┬──────────┐
-   │   CSV   │ REST API │ Database │
-   └────┬────┴─────┬────┴────┬─────┘
-        │          │         │
-        └──────────┼─────────┘
-                   │
-             NODE-RED
-       Integration and Automation
-                   │
-                   ▼
-          PYTHON BACKEND
-       Data Normalisation
-       Validation Engine
-       Exception Detection
-                   │
-                   ▼
-       INVESTIGATION ENGINE
-       Record Correlation
-       Evidence Collection
-       Root-Cause Analysis
-                   │
-                   ▼
-             AI LAYER
-       Explanation and Recommendations
-                   │
-                   ▼
-         OPERATIONAL DASHBOARD
-       Exception Monitoring
-       Evidence and Resolution
-       Human Approval
-                   │
-                   ▼
-          AUDIT AND HISTORY
+                DATA SOURCES
+    ┌───────────┬───────────┬────────────┐
+    │ IoT       │ REST APIs │ Databases  │
+    │ MQTT      │ CSV/JSON  │ Logs       │
+    └───────────┴───────────┴────────────┘
+                    |
+                    v
+             NODE-RED LAYER
+        Integration and Automation
+                    |
+                    v
+            PYTHON BACKEND
+               FastAPI
+                    |
+          ┌─────────┴──────────┐
+          |                    |
+          v                    v
+    EXCEPTION ENGINE      KNOWLEDGE BASE
+    Validation            Documents
+    Data Analysis         Manuals
+    Incident Detection    Runbooks
+          |                    |
+          |                    v
+          |              RAG PIPELINE
+          |              Embeddings
+          |              Vector Search
+          |              Context Retrieval
+          |                    |
+          └─────────┬──────────┘
+                    |
+                    v
+             LLM INTEGRATION
+          Generative AI Models
+                    |
+                    v
+               AI AGENT
+          Tool Calling / Reasoning
+                    |
+                    v
+            OPSBRIDGE COPILOT
+          Conversational Assistant
+                    |
+                    v
+           OPERATIONAL DASHBOARD
+          Investigation / Evidence
+          Recommendations / Approval
+                    |
+                    v
+          CONTROLLED AUTOMATION
 ```
 
-*This is the proposed architecture; individual components will be implemented and tested incrementally.*
+*This represents the target architecture. Components will be implemented and verified progressively.*
 
-## 4. Technology Stack
+---
 
-| Technology | Purpose |
+## 4. Core Capabilities
+
+### 4.1 LLM and Generative AI Integration
+
+Integrate Large Language Models into existing application workflows.
+
+Planned capabilities:
+
+- Integrate OpenAI and compatible LLM APIs.
+- Support configurable model providers.
+- Generate operational incident summaries.
+- Explain technical errors and system failures.
+- Convert structured operational data into natural-language explanations.
+- Generate investigation reports.
+- Produce context-aware recommendations.
+
+The application will support alternative open-source models where practical.
+
+### 4.2 AI Chatbot and Virtual Assistant — OpsBridge Copilot
+
+A conversational assistant for technical and operational teams.
+
+Example questions:
+
+- Why is this device not sending telemetry?
+- Why is this API integration failing?
+- Show unresolved operational exceptions.
+- Explain this application error.
+- What should I check next?
+- Find the relevant troubleshooting instructions.
+
+The assistant will use actual system information and retrieved knowledge rather than relying only on general LLM knowledge.
+
+### 4.3 Retrieval-Augmented Generation (RAG)
+
+Build a knowledge retrieval pipeline using technical and operational documents.
+
+Potential knowledge sources:
+
+- PDF manuals
+- API documentation
+- Troubleshooting guides
+- Standard Operating Procedures (SOPs)
+- Historical incident reports
+- Application documentation
+- Integration specifications
+
+Proposed pipeline:
+
+```text
+Documents
+    |
+Document Processing
+    |
+Text Extraction
+    |
+Chunking
+    |
+Embedding Generation
+    |
+Vector Database
+    |
+Relevant Context Retrieval
+    |
+LLM
+    |
+Contextual Answer with Sources
+```
+
+The objective is to provide answers grounded in the available documentation and operational evidence.
+
+### 4.4 AI Agents and Tool Calling
+
+Develop an AI agent that can use approved application tools to investigate operational problems.
+
+Planned tools:
+
+| Tool | Purpose |
 |---|---|
-| Python | Core application and investigation logic |
-| FastAPI | Backend API services |
-| Node-RED | Workflow automation and system integration |
-| Pandas | Data processing and validation |
-| PostgreSQL | Relational data storage |
-| SQLite | Lightweight initial development database |
-| Streamlit | Initial operational dashboard |
-| Ollama / Open Models | Optional AI-assisted investigation |
-| GitHub | Source control and open-source collaboration |
+| get_device_status | Retrieve device connectivity |
+| get_latest_telemetry | Retrieve recent telemetry |
+| get_open_exceptions | Retrieve unresolved exceptions |
+| check_mqtt_status | Inspect MQTT connection and message status |
+| get_api_health | Check API health information |
+| search_runbooks | Search technical documentation |
+| analyse_error_logs | Investigate available error logs |
+| generate_report | Generate investigation reports |
 
-The project will prioritise free and open-source technologies and browser-based development wherever practical.
+Example workflow:
 
-## 5. Core Functional Modules
+1. Operator asks why a device is offline.
+2. Agent identifies relevant investigation tools.
+3. Agent retrieves device and connectivity information.
+4. Agent checks recent telemetry.
+5. Agent searches relevant troubleshooting documentation.
+6. Agent combines the evidence.
+7. LLM generates a clear investigation summary.
+8. Agent recommends next steps.
 
-### Module 1 — Data Integration
+Tools that change external systems will require explicit human approval.
 
-Connect and ingest business information from:
+### 4.5 Intelligent Automation with Node-RED
 
-- CSV files
-- JSON files
-- REST APIs
-- Relational databases
-- Node-RED workflows
-- Future custom connectors
+Node-RED will provide the integration and automation layer.
 
-### Module 2 — Data Validation Engine
+Planned capabilities:
 
-Identify common data-quality and operational problems:
+- REST API integration.
+- MQTT event ingestion.
+- Webhook processing.
+- Data transformation.
+- Event-driven workflows.
+- Backend communication.
+- Notification workflows.
+- Triggering approved operational actions.
 
-- Missing records
-- Duplicate records
-- Quantity mismatches
-- Status inconsistencies
-- Invalid values
-- Delayed or incomplete updates
-- Cross-system record mismatches
+Node-RED will work alongside Python services rather than replacing the application backend.
 
-### Module 3 — Exception Management
+### 4.6 Exception Detection and Investigation Engine
 
-Convert detected problems into structured exceptions.
+Identify operational and business data problems.
 
-Each exception should contain:
+Initial detection capabilities:
 
-- Unique exception ID
-- Related business record IDs
-- Source systems
-- Exception category
-- Severity
-- Detection timestamp
-- Supporting evidence
-- Investigation status
-- Resolution status
+- Missing records.
+- Duplicate records.
+- Quantity mismatches.
+- Inconsistent statuses.
+- Missing telemetry.
+- Delayed updates.
+- API integration failures.
+- Data validation errors.
 
-### Module 4 — Investigation Engine
+Each detected exception will include relevant evidence, classification, severity and investigation status.
 
-Correlate records across connected systems and gather supporting evidence.
+---
 
-The investigation engine will initially use deterministic rules and progressively support more advanced analysis.
+## 5. Initial Real-World Use Case
 
-### Module 5 — AI-Assisted Investigation
+### AI-Powered IoT and Application Troubleshooting Assistant
 
-Use AI to:
+The first demonstration will focus on an operational problem familiar to IoT and application support engineers.
 
-- Summarise an exception.
-- Explain the evidence.
-- Suggest possible causes.
-- Recommend investigation steps.
-- Generate human-readable reports.
+**Scenario:** An IoT device is connected, but telemetry is not being received.
 
-AI-generated explanations will be grounded in collected evidence. They will not be treated as verified root causes without supporting data.
+The platform will investigate:
 
-### Module 6 — Human-in-the-Loop Resolution
+- Device connectivity status.
+- MQTT connection information.
+- Topic configuration.
+- Latest telemetry timestamp.
+- Message reception statistics.
+- Available error information.
+- Relevant troubleshooting documentation.
 
-Provide an interface for operators to:
+Expected assistant response:
 
-- Review detected exceptions.
-- Examine supporting evidence.
-- Approve or reject recommendations.
-- Record corrective actions.
-- Track resolution progress.
+```text
+Incident: Missing Device Telemetry
 
-Business-changing actions will require explicit approval.
+Device: DEV-102
+Connection Status: Connected
+Telemetry Status: No recent messages
 
-### Module 7 — Operational Dashboard
+Investigation:
+1. Device connection is active.
+2. No telemetry has been received within
+   the expected reporting interval.
+3. Topic configuration requires verification.
 
-Display:
+Recommendation:
+Verify the configured MQTT topic and inspect
+the device publishing workflow.
 
-- Total detected exceptions
-- Open and resolved exceptions
-- Exception categories
-- Severity distribution
-- Investigation details
-- Recommended actions
-- Resolution history
-
-## 6. Initial MVP — Order-to-Dispatch Exception Investigation
-
-The first implementation will focus on one practical business workflow.
-
-**Objective:** Identify and investigate inconsistencies between order, inventory and dispatch records.
-
-Initial capabilities:
-
-1. Import three datasets.
-2. Match records using order IDs.
-3. Identify missing and duplicate records.
-4. Compare quantities and statuses.
-5. Generate structured exceptions.
-6. Display supporting records.
-7. Explain the discrepancy.
-8. Recommend a next step.
-
-Example expected output:
-
-```json
-{
-  "exception_id": "EXC-1001",
-  "order_id": "ORD-1001",
-  "type": "QUANTITY_MISMATCH",
-  "severity": "HIGH",
-  "expected_quantity": 100,
-  "dispatched_quantity": 80,
-  "difference": 20,
-  "status": "OPEN",
-  "recommended_action": "Investigate the remaining 20 units and verify whether a partial dispatch is pending."
-}
+Status: Investigation Required
 ```
 
-The first version will use generated datasets, allowing development and testing without access to real business systems.
+This is an illustrative target output. Actual findings will be generated from connected test data after implementation.
+
+---
+
+## 6. Technology Stack
+
+| Technology | Role |
+|---|---|
+| Python | Core application development |
+| FastAPI | Backend APIs |
+| Node-RED | Integration and workflow automation |
+| OpenAI API | Optional LLM integration |
+| Open-source LLMs | Alternative AI model integration |
+| LangChain / LlamaIndex | Optional RAG and agent framework evaluation |
+| Embeddings | Semantic document retrieval |
+| Vector database | Knowledge storage and retrieval |
+| PostgreSQL | Application and investigation data |
+| SQLite | Initial lightweight development |
+| Streamlit | Initial dashboard |
+| GitHub | Source control and collaboration |
+
+Specific frameworks and services will be selected based on functionality, simplicity and free-tier availability.
+
+---
 
 ## 7. Development Roadmap
 
 | Phase | Deliverable | Status |
 |---|---|---|
-| 1 | Project foundation and sample datasets | Planned |
-| 2 | Data validation and exception engine | Planned |
-| 3 | Python backend APIs | Planned |
-| 4 | Node-RED integration | Planned |
-| 5 | Cross-system investigation engine | Planned |
-| 6 | AI-assisted explanations | Planned |
-| 7 | Operational dashboard | Planned |
-| 8 | Human approval and audit trail | Planned |
-| 9 | Additional business connectors | Future |
-
-## 8. Development Principles
-
-OpsBridge AI will follow these principles:
-
-- **Evidence first:** Every exception should be supported by identifiable records.
-- **Deterministic before AI:** Rules and validation should establish facts before AI explains them.
-- **Human control:** Recommendations should not automatically modify business records.
-- **Modular architecture:** Connectors and processing engines should be replaceable.
-- **Vendor neutrality:** Avoid unnecessary dependency on one business platform.
-- **Free-first development:** Prefer open-source software, public test APIs and free development tiers.
-- **Traceability:** Record what was detected, investigated, recommended and approved.
-
-## 9. Future Scope
-
-Potential future extensions include:
-
-- Supplier and procurement exception investigation.
-- Invoice and payment discrepancy analysis.
-- Inventory synchronisation monitoring.
-- Manufacturing operations investigation.
-- API and database integration failure analysis.
-- Multi-system transaction tracking.
-- AI-assisted incident investigation.
-- Automated operational evidence generation.
-
-These are future possibilities, not current capabilities.
-
-## 10. Open-Source Contribution
-
-OpsBridge AI is intended to grow as a community-driven project.
-
-Contributions may include:
-
-- New data connectors.
-- Validation rules.
-- Investigation strategies.
-- Node-RED workflows.
-- Dashboard improvements.
-- Documentation.
-- Test datasets.
-
-Contribution guidelines will be added as the project matures.
-
-## 11. Project Status
-
-**Current status:** Early development.
-
-**Current milestone:** Building the first Order-to-Dispatch Exception Investigation MVP.
-
-The project is being developed incrementally, with emphasis on practical business workflows, testable functionality and reusable architecture.
+| 1 | Project foundation and data structures | Planned |
+| 2 | Python exception detection engine | Planned |
+| 3 | FastAPI backend and integration endpoints | Planned |
+| 4 | Node-RED workflows | Planned |
+| 5 | LLM API integration | Planned |
+| 6 | OpsBridge conversational assistant | Planned |
+| 7 | RAG document processing and retrieval | Planned |
+| 8 | AI agent and tool calling | Planned |
+| 9 | Operational dashboard | Planned |
+| 10 | Testing, evaluation and documentation | Planned |
 
 ---
 
-### OpsBridge AI
+## 8. Development Environment and Cost Strategy
 
-**Detect the exception. Investigate the cause. Recommend the resolution.**
+The project will prioritise free and open-source development tools.
 
-An open-source effort to make business operations more observable, explainable and easier to manage.
+Potential development resources:
+
+- GitHub for source control.
+- Google Colab for browser-based Python development.
+- Open-source Python libraries.
+- Node-RED for workflow development.
+- Public test APIs and simulated datasets.
+- Free-tier hosting and database services where available.
+- Open-source or locally runnable AI models.
+
+OpenAI Codex may be used as a development assistant for code generation, debugging, refactoring and testing.
+
+**Important distinction:** Codex is an optional development tool. It is not a runtime dependency of OpsBridge AI. OpenAI API integration is also optional, and any paid API usage will be clearly identified.
+
+---
+
+## 9. Engineering Principles
+
+- Modular and extensible architecture.
+- API-first application design.
+- Vendor-neutral integration.
+- Evidence-based AI responses.
+- Deterministic validation before AI interpretation.
+- Human approval for external actions.
+- Secure handling of credentials and operational data.
+- Clear separation of data, AI and automation layers.
+- Testable and documented components.
+
+---
+
+## 10. Future Scope
+
+Potential extensions include:
+
+- AI-powered production support assistant.
+- Industrial IoT troubleshooting.
+- Application incident investigation.
+- Automated integration health monitoring.
+- AI-assisted log analysis.
+- Business exception resolution.
+- Intelligent operational reporting.
+- Multi-agent investigation workflows.
+- Integration with additional enterprise platforms.
+
+---
+
+## 11. Project Status
+
+**Development stage:** Initial development.
+
+**First milestone:** Build a working operational exception detection engine and establish the Python backend.
+
+The project will progress through working, testable milestones. Planned capabilities will be marked as implemented only after development and validation.
+
+---
+
+## 12. Contributing
+
+Contributions, suggestions and improvements are welcome.
+
+Potential contribution areas include:
+
+- New system integrations.
+- Node-RED workflows.
+- AI tools and agents.
+- RAG pipelines.
+- Validation and investigation rules.
+- Dashboard components.
+- Documentation and test cases.
+
+---
+
+## Project Goal
+
+OpsBridge AI aims to demonstrate how Generative AI, LLM integration, RAG, AI agents, APIs and intelligent automation can work together to solve practical operational problems.
+
+**Connect systems. Understand problems. Investigate intelligently. Automate responsibly.**
