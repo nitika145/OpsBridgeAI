@@ -1,143 +1,71 @@
 
 // ==========================================
-// OPSBRIDGE AI — FRONTEND APPLICATION
+// OPSBRIDGE AI — LIVE FRONTEND APPLICATION
 // ==========================================
 
-const incidents = [
+// Replace this URL if your Colab runtime generates a different proxy URL.
+// Keep the URL here only for temporary development. It is not an API secret.
+const API_BASE_URL = "https://8000-m-s-use4c0-3793h9gs0xgnz-c.us-east4.prod.r.colab.dev";
+
+// Sample data is shown only if the backend cannot be reached.
+const demoIncidents = [
     {
-        id: "EXC-0001",
-        order: "ORD-1002",
-        type: "DUPLICATE_DISPATCH",
-        risk: "HIGH",
-        status: "Investigation Required",
+        id: "EXC-0001", order: "ORD-1002", type: "DUPLICATE_DISPATCH",
+        risk: "HIGH", status: "Demo data",
         summary: "Two dispatch records exist for the same order.",
-        evidence: [
-            "Ordered quantity: 50",
-            "Available inventory: 50",
-            "Total dispatched quantity: 100"
-        ],
+        evidence: ["Ordered quantity: 50", "Available inventory: 50", "Total dispatched quantity: 100"],
         cause: "Possible duplicate dispatch transactions or repeated records.",
-        actions: [
-            "Verify dispatch transaction IDs.",
-            "Check shipment documents and carrier records.",
-            "Reconcile inventory and dispatch records."
-        ],
+        actions: ["Verify dispatch transaction IDs.", "Check shipment documents and carrier records.", "Reconcile inventory and dispatch records."],
         runbook: "KB001"
     },
     {
-        id: "EXC-0002",
-        order: "ORD-1001",
-        type: "QUANTITY_MISMATCH",
-        risk: "HIGH",
-        status: "Investigation Required",
+        id: "EXC-0002", order: "ORD-1001", type: "QUANTITY_MISMATCH",
+        risk: "HIGH", status: "Demo data",
         summary: "Dispatched quantity is lower than ordered quantity.",
-        evidence: [
-            "Ordered quantity: 100",
-            "Available inventory: 100",
-            "Total dispatched quantity: 80"
-        ],
+        evidence: ["Ordered quantity: 100", "Available inventory: 100", "Total dispatched quantity: 80"],
         cause: "Possible partial dispatch or missing dispatch records.",
-        actions: [
-            "Check pending shipment records.",
-            "Verify dispatch documents.",
-            "Reconcile the order quantity."
-        ],
+        actions: ["Check pending shipment records.", "Verify dispatch documents.", "Reconcile the order quantity."],
         runbook: "KB002"
     },
     {
-        id: "EXC-0003",
-        order: "ORD-1002",
-        type: "OVER_DISPATCH",
-        risk: "CRITICAL",
-        status: "Investigation Required",
+        id: "EXC-0003", order: "ORD-1002", type: "OVER_DISPATCH",
+        risk: "CRITICAL", status: "Demo data",
         summary: "Total dispatched quantity exceeds the ordered quantity.",
-        evidence: [
-            "Ordered quantity: 50",
-            "Available inventory: 50",
-            "Total dispatched quantity: 100"
-        ],
+        evidence: ["Ordered quantity: 50", "Available inventory: 50", "Total dispatched quantity: 100"],
         cause: "Possible duplicate dispatch or missing quantity validation.",
-        actions: [
-            "Verify physical shipment quantities.",
-            "Check dispatch transaction history.",
-            "Obtain human approval before any correction."
-        ],
+        actions: ["Verify physical shipment quantities.", "Check dispatch transaction history.", "Obtain human approval before any correction."],
         runbook: "KB003"
     },
     {
-        id: "EXC-0004",
-        order: "ORD-1005",
-        type: "QUANTITY_MISMATCH",
-        risk: "HIGH",
-        status: "Investigation Required",
+        id: "EXC-0004", order: "ORD-1005", type: "QUANTITY_MISMATCH",
+        risk: "HIGH", status: "Demo data",
         summary: "No dispatch quantity has been recorded for this order.",
-        evidence: [
-            "Ordered quantity: 60",
-            "Available inventory: 60",
-            "Total dispatched quantity: 0"
-        ],
+        evidence: ["Ordered quantity: 60", "Available inventory: 60", "Total dispatched quantity: 0"],
         cause: "Possible pending dispatch or missing transaction.",
-        actions: [
-            "Check order fulfilment status.",
-            "Verify dispatch system records.",
-            "Confirm whether the order is awaiting shipment."
-        ],
+        actions: ["Check order fulfilment status.", "Verify dispatch system records.", "Confirm whether the order is awaiting shipment."],
         runbook: "KB002"
     },
     {
-        id: "EXC-0005",
-        order: "ORD-9999",
-        type: "UNKNOWN_ORDER",
-        risk: "CRITICAL",
-        status: "Investigation Required",
+        id: "EXC-0005", order: "ORD-9999", type: "UNKNOWN_ORDER",
+        risk: "CRITICAL", status: "Demo data",
         summary: "A dispatch record references an order that does not exist in the order registry.",
-        evidence: [
-            "Dispatch order ID: ORD-9999",
-            "Dispatched quantity: 20",
-            "Matching order record: Not found"
-        ],
+        evidence: ["Dispatch order ID: ORD-9999", "Dispatched quantity: 20", "Matching order record: Not found"],
         cause: "Possible incorrect order reference or data synchronization issue.",
-        actions: [
-            "Verify the source transaction.",
-            "Check order registry synchronization.",
-            "Do not associate the dispatch with another order without verification."
-        ],
+        actions: ["Verify the source transaction.", "Check order registry synchronization.", "Do not associate the dispatch with another order without verification."],
         runbook: "KB004"
     }
 ];
 
-const runbooks = [
-    {
-        id: "KB001",
-        title: "Duplicate Dispatch",
-        description: "Investigate repeated dispatch transactions, transaction IDs and shipment records.",
-        tag: "Dispatch integrity"
-    },
-    {
-        id: "KB002",
-        title: "Quantity Mismatch",
-        description: "Compare ordered, available and dispatched quantities to identify missing or partial records.",
-        tag: "Data validation"
-    },
-    {
-        id: "KB003",
-        title: "Over Dispatch",
-        description: "Investigate dispatch quantities exceeding the approved order quantity.",
-        tag: "Operational risk"
-    },
-    {
-        id: "KB004",
-        title: "Unknown Order",
-        description: "Investigate dispatch references that cannot be matched to the order registry.",
-        tag: "Data integrity"
-    }
-];
-
+let incidents = [...demoIncidents];
+let usingLiveData = false;
 let selectedIncidentId = null;
 
-// ==========================================
-// NAVIGATION
-// ==========================================
+const runbooks = [
+    { id: "KB001", title: "Duplicate Dispatch", description: "Investigate repeated dispatch transactions, transaction IDs and shipment records.", tag: "Dispatch integrity" },
+    { id: "KB002", title: "Quantity Mismatch", description: "Compare ordered, available and dispatched quantities to identify missing or partial records.", tag: "Data validation" },
+    { id: "KB003", title: "Over Dispatch", description: "Investigate dispatch quantities exceeding the approved order quantity.", tag: "Operational risk" },
+    { id: "KB004", title: "Unknown Order", description: "Investigate dispatch references that cannot be matched to the order registry.", tag: "Data integrity" }
+];
 
 const pageNames = {
     overview: "Overview",
@@ -147,105 +75,189 @@ const pageNames = {
     history: "Incident History"
 };
 
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[char]);
+}
+
+function normalizeIncident(record) {
+    const ai = record.ai_analysis || {};
+    const risk = String(ai.risk_level || record.severity || "MEDIUM").toUpperCase();
+    const referenced = ai.referenced_runbooks || [];
+    const actions = ai.recommended_actions || record.recommended_actions || [];
+    const evidence = ai.evidence_analysis || record.evidence || [];
+
+    return {
+        id: record.exception_id || record.id || `INC-${record.incident_number || "UNKNOWN"}`,
+        order: record.order_id || record.order || "Unknown order",
+        type: record.exception_type || record.type || "UNCLASSIFIED",
+        risk: ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(risk) ? risk : "MEDIUM",
+        status: ai.requires_human_approval ? "Human Review Required" : "AI Investigation Available",
+        summary: ai.incident_summary || record.explanation || record.summary || "No AI summary is available.",
+        evidence: Array.isArray(evidence) ? evidence : [String(evidence)],
+        cause: ai.likely_root_cause || record.possible_causes?.join("; ") || record.cause || "No possible cause recorded.",
+        actions: Array.isArray(actions) ? actions : [String(actions)],
+        runbook: Array.isArray(referenced) && referenced.length
+            ? referenced.join(", ")
+            : (record.runbook || "See retrieved runbooks"),
+        aiAnalysis: ai
+    };
+}
+
+function setConnectionStatus(message, isOnline) {
+    const element = document.getElementById("connectionStatus");
+    if (element) {
+        element.textContent = message;
+        element.classList.toggle("online", Boolean(isOnline));
+        element.classList.toggle("offline", !isOnline);
+    }
+    console.info(`[OpsBridge API] ${message}`);
+}
+
+async function loadRealIncidents() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/incidents`, {
+            method: "GET",
+            headers: { "Accept": "application/json" }
+        });
+
+        if (!response.ok) {
+            throw new Error(`GET /incidents returned HTTP ${response.status}`);
+        }
+
+        const payload = await response.json();
+
+        if (!Array.isArray(payload.incidents)) {
+            throw new Error("The /incidents response did not contain an incidents array.");
+        }
+
+        incidents = payload.incidents.map(normalizeIncident);
+        usingLiveData = true;
+
+        setConnectionStatus(`Connected · ${incidents.length} live incidents`, true);
+        refreshDashboard();
+
+    } catch (error) {
+        usingLiveData = false;
+        incidents = [...demoIncidents];
+
+        setConnectionStatus("Backend unavailable · showing demo data", false);
+        console.error("Could not load live incidents:", error);
+
+        refreshDashboard();
+    }
+}
+
+// ==========================================
+// NAVIGATION
+// ==========================================
+
 function navigateTo(page) {
     if (!pageNames[page]) return;
 
-    document.querySelectorAll(".page").forEach(section => {
-        section.classList.remove("active");
-    });
+    document.querySelectorAll(".page").forEach(section =>
+        section.classList.remove("active")
+    );
 
     document.querySelectorAll(".nav-item").forEach(button => {
-        button.classList.toggle(
-            "active",
-            button.dataset.page === page
-        );
+        button.classList.toggle("active", button.dataset.page === page);
     });
 
-    document.getElementById(`page-${page}`).classList.add("active");
+    const target = document.getElementById(`page-${page}`);
+    if (target) target.classList.add("active");
 
-    document.getElementById("pageHeading").textContent =
-        page === "overview" ? "Operations Overview" : pageNames[page];
+    const heading = document.getElementById("pageHeading");
+    const breadcrumb = document.getElementById("pageBreadcrumb");
 
-    document.getElementById("pageBreadcrumb").textContent =
-        pageNames[page];
+    if (heading) {
+        heading.textContent = page === "overview"
+            ? "Operations Overview"
+            : pageNames[page];
+    }
 
-    document.getElementById("sidebar").classList.remove("open");
+    if (breadcrumb) breadcrumb.textContent = pageNames[page];
+
+    const sidebar = document.getElementById("sidebar");
+    if (sidebar) sidebar.classList.remove("open");
 
     window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 document.querySelectorAll(".nav-item").forEach(button => {
-    button.addEventListener("click", () => {
-        navigateTo(button.dataset.page);
-    });
+    button.addEventListener("click", () =>
+        navigateTo(button.dataset.page)
+    );
 });
 
 document.querySelectorAll("[data-navigate]").forEach(button => {
-    button.addEventListener("click", () => {
-        navigateTo(button.dataset.navigate);
+    button.addEventListener("click", () =>
+        navigateTo(button.dataset.navigate)
+    );
+});
+
+const mobileMenu = document.getElementById("mobileMenu");
+
+if (mobileMenu) {
+    mobileMenu.addEventListener("click", () => {
+        document.getElementById("sidebar")?.classList.toggle("open");
     });
-});
-
-document.getElementById("mobileMenu").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.toggle("open");
-});
-
-// ==========================================
-// METRICS
-// ==========================================
-
-function renderMetrics() {
-    document.getElementById("totalIncidents").textContent =
-        incidents.length;
-
-    document.getElementById("criticalIncidents").textContent =
-        incidents.filter(i => i.risk === "CRITICAL").length;
-
-    document.getElementById("highIncidents").textContent =
-        incidents.filter(i => i.risk === "HIGH").length;
-
-    document.getElementById("affectedOrders").textContent =
-        new Set(incidents.map(i => i.order)).size;
-
-    document.getElementById("navIncidentCount").textContent =
-        incidents.length;
 }
 
 // ==========================================
-// RISK CHART
+// METRICS AND CHARTS
 // ==========================================
+
+function renderMetrics() {
+    const setText = (id, value) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = value;
+    };
+
+    setText("totalIncidents", incidents.length);
+
+    setText(
+        "criticalIncidents",
+        incidents.filter(i => i.risk === "CRITICAL").length
+    );
+
+    setText(
+        "highIncidents",
+        incidents.filter(i => i.risk === "HIGH").length
+    );
+
+    setText(
+        "affectedOrders",
+        new Set(incidents.map(i => i.order)).size
+    );
+
+    setText("navIncidentCount", incidents.length);
+}
 
 function renderRiskChart() {
     const counts = {
         CRITICAL: incidents.filter(i => i.risk === "CRITICAL").length,
         HIGH: incidents.filter(i => i.risk === "HIGH").length,
-        MEDIUM: incidents.filter(i => i.risk === "MEDIUM").length
+        MEDIUM: incidents.filter(i => i.risk === "MEDIUM").length,
+        LOW: incidents.filter(i => i.risk === "LOW").length
     };
 
     const total = Math.max(incidents.length, 1);
-
     const chart = document.getElementById("riskChart");
 
-    chart.innerHTML = Object.entries(counts).map(([risk, count]) => {
-        const width = (count / total) * 100;
-        const className = risk.toLowerCase();
+    if (!chart) return;
 
-        return `
-            <div class="bar-row">
-                <span>${risk}</span>
-                <div class="bar-track">
-                    <div class="bar-fill ${className}-fill"
-                         style="width:${width}%"></div>
-                </div>
-                <strong>${count}</strong>
+    chart.innerHTML = Object.entries(counts).map(([risk, count]) => `
+        <div class="bar-row">
+            <span>${risk}</span>
+            <div class="bar-track">
+                <div class="bar-fill ${risk.toLowerCase()}-fill"
+                     style="width:${(count / total) * 100}%"></div>
             </div>
-        `;
-    }).join("");
+            <strong>${count}</strong>
+        </div>
+    `).join("");
 }
-
-// ==========================================
-// CATEGORY CHART
-// ==========================================
 
 function renderCategories() {
     const counts = {};
@@ -254,47 +266,65 @@ function renderCategories() {
         counts[incident.type] = (counts[incident.type] || 0) + 1;
     });
 
-    document.getElementById("categoryList").innerHTML =
-        Object.entries(counts).map(([type, count]) => `
-            <div class="category-row">
-                <span>${type.replaceAll("_", " ")}</span>
-                <span class="category-count">${count}</span>
-            </div>
-        `).join("");
+    const categoryList = document.getElementById("categoryList");
+    if (!categoryList) return;
+
+    categoryList.innerHTML = Object.entries(counts).map(([type, count]) => `
+        <div class="category-row">
+            <span>${escapeHTML(type.replaceAll("_", " "))}</span>
+            <span class="category-count">${count}</span>
+        </div>
+    `).join("");
 }
 
 // ==========================================
-// INCIDENT TABLE
+// INCIDENT TABLES
 // ==========================================
 
 function riskBadge(risk) {
-    return `<span class="risk-pill risk-${risk.toLowerCase()}">${risk}</span>`;
+    const safeRisk = ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(risk)
+        ? risk
+        : "MEDIUM";
+
+    return `<span class="risk-pill risk-${safeRisk.toLowerCase()}">${safeRisk}</span>`;
 }
 
 function incidentRow(incident) {
     return `
         <tr>
-            <td><span class="id-text">${incident.id}</span></td>
-            <td><span class="order-text">${incident.order}</span></td>
-            <td>${incident.type.replaceAll("_", " ")}</td>
+            <td><span class="id-text">${escapeHTML(incident.id)}</span></td>
+            <td><span class="order-text">${escapeHTML(incident.order)}</span></td>
+            <td>${escapeHTML(incident.type.replaceAll("_", " "))}</td>
             <td>${riskBadge(incident.risk)}</td>
-            <td><span class="status-pill">${incident.status}</span></td>
-            <td><button class="row-action" data-detail="${incident.id}">View details →</button></td>
+            <td><span class="status-pill">${escapeHTML(incident.status)}</span></td>
+            <td>
+                <button class="row-action" data-detail="${escapeHTML(incident.id)}">
+                    View details →
+                </button>
+            </td>
         </tr>
     `;
 }
 
 function renderRecentIncidents() {
-    document.getElementById("recentIncidents").innerHTML =
-        incidents.slice(0, 5).map(incidentRow).join("");
+    const element = document.getElementById("recentIncidents");
+
+    if (element) {
+        element.innerHTML = incidents.slice(0, 5).map(incidentRow).join("");
+    }
 }
 
 function renderIncidentTable() {
-    const search = document.getElementById("incidentSearch")
-        .value.trim().toLowerCase();
+    const searchElement = document.getElementById("incidentSearch");
+    const riskElement = document.getElementById("riskFilter");
+    const typeElement = document.getElementById("typeFilter");
+    const table = document.getElementById("incidentTable");
 
-    const risk = document.getElementById("riskFilter").value;
-    const type = document.getElementById("typeFilter").value;
+    if (!table) return;
+
+    const search = (searchElement?.value || "").trim().toLowerCase();
+    const risk = riskElement?.value || "ALL";
+    const type = typeElement?.value || "ALL";
 
     const filtered = incidents.filter(incident => {
         const matchesSearch =
@@ -308,75 +338,95 @@ function renderIncidentTable() {
         return matchesSearch && matchesRisk && matchesType;
     });
 
-    document.getElementById("incidentTable").innerHTML =
-        filtered.length
-            ? filtered.map(incidentRow).join("")
-            : `<tr><td colspan="6">No matching incidents found.</td></tr>`;
+    table.innerHTML = filtered.length
+        ? filtered.map(incidentRow).join("")
+        : `<tr><td colspan="6">No matching incidents found.</td></tr>`;
 
-    document.getElementById("incidentCount").textContent =
-        `Showing ${filtered.length} of ${incidents.length} incidents`;
+    const count = document.getElementById("incidentCount");
+
+    if (count) {
+        count.textContent = `Showing ${filtered.length} of ${incidents.length} incidents`;
+    }
+}
+
+function renderHistory() {
+    const table = document.getElementById("historyTable");
+
+    if (table) {
+        table.innerHTML = incidents.map(incidentRow).join("");
+    }
 }
 
 document.getElementById("incidentSearch")
-    .addEventListener("input", renderIncidentTable);
+    ?.addEventListener("input", renderIncidentTable);
 
 document.getElementById("riskFilter")
-    .addEventListener("change", renderIncidentTable);
+    ?.addEventListener("change", renderIncidentTable);
 
 document.getElementById("typeFilter")
-    .addEventListener("change", renderIncidentTable);
-
-function renderHistory() {
-    document.getElementById("historyTable").innerHTML =
-        incidents.map(incidentRow).join("");
-}
+    ?.addEventListener("change", renderIncidentTable);
 
 // ==========================================
 // INCIDENT DETAILS
 // ==========================================
 
 function openIncident(id) {
-    const incident = incidents.find(i => i.id === id);
+    const incident = incidents.find(item => item.id === id);
     if (!incident) return;
 
     selectedIncidentId = id;
 
-    document.getElementById("modalTitle").textContent =
-        `${incident.id} — ${incident.order}`;
+    const title = document.getElementById("modalTitle");
+    const content = document.getElementById("modalContent");
 
-    document.getElementById("modalContent").innerHTML = `
-        <div class="detail-section">
-            <h4>Incident classification</h4>
-            <p>${incident.type.replaceAll("_", " ")} · ${incident.risk}</p>
-            <p>${incident.summary}</p>
-        </div>
+    if (title) {
+        title.textContent = `${incident.id} — ${incident.order}`;
+    }
 
-        <div class="detail-section">
-            <h4>Available evidence</h4>
-            <ul>
-                ${incident.evidence.map(item => `<li>${item}</li>`).join("")}
-            </ul>
-        </div>
+    if (content) {
+        content.innerHTML = `
+            <div class="detail-section">
+                <h4>Incident classification</h4>
+                <p>${escapeHTML(incident.type.replaceAll("_", " "))} · ${escapeHTML(incident.risk)}</p>
+                <p>${escapeHTML(incident.summary)}</p>
+            </div>
 
-        <div class="detail-section">
-            <h4>Possible cause (not verified)</h4>
-            <p>${incident.cause}</p>
-        </div>
+            <div class="detail-section">
+                <h4>Available evidence</h4>
+                <ul>
+                    ${incident.evidence.map(item => `<li>${escapeHTML(item)}</li>`).join("")}
+                </ul>
+            </div>
 
-        <div class="detail-section">
-            <h4>Recommended investigation steps</h4>
-            <ul>
-                ${incident.actions.map(item => `<li>${item}</li>`).join("")}
-            </ul>
-        </div>
+            <div class="detail-section">
+                <h4>Possible cause (not verified)</h4>
+                <p>${escapeHTML(incident.cause)}</p>
+            </div>
 
-        <div class="detail-section">
-            <h4>Related knowledge article</h4>
-            <p>${incident.runbook}</p>
-        </div>
-    `;
+            <div class="detail-section">
+                <h4>Recommended investigation steps</h4>
+                <ul>
+                    ${incident.actions.map(item => `<li>${escapeHTML(item)}</li>`).join("")}
+                </ul>
+            </div>
 
-    document.getElementById("incidentModal").classList.add("open");
+            <div class="detail-section">
+                <h4>Related knowledge article</h4>
+                <p>${escapeHTML(incident.runbook)}</p>
+            </div>
+
+            <div class="detail-section">
+                <h4>Human approval</h4>
+                <p>
+                    ${incident.aiAnalysis?.requires_human_approval
+                        ? "Required before corrective action."
+                        : "No approval flag was returned by the AI report."}
+                </p>
+            </div>
+        `;
+    }
+
+    document.getElementById("incidentModal")?.classList.add("open");
 }
 
 document.addEventListener("click", event => {
@@ -388,50 +438,63 @@ document.addEventListener("click", event => {
 });
 
 function closeModal() {
-    document.getElementById("incidentModal").classList.remove("open");
+    document.getElementById("incidentModal")?.classList.remove("open");
 }
 
-document.getElementById("closeModal").addEventListener("click", closeModal);
-document.getElementById("modalCloseButton").addEventListener("click", closeModal);
+document.getElementById("closeModal")
+    ?.addEventListener("click", closeModal);
 
-document.getElementById("incidentModal").addEventListener("click", event => {
-    if (event.target.id === "incidentModal") closeModal();
-});
+document.getElementById("modalCloseButton")
+    ?.addEventListener("click", closeModal);
 
-document.getElementById("investigateFromModal").addEventListener("click", () => {
-    const incident = incidents.find(i => i.id === selectedIncidentId);
-    closeModal();
-    navigateTo("investigation");
+document.getElementById("incidentModal")
+    ?.addEventListener("click", event => {
+        if (event.target.id === "incidentModal") closeModal();
+    });
 
-    if (incident) {
-        document.getElementById("chatInput").value =
-            `Investigate ${incident.order}`;
-        document.getElementById("chatInput").focus();
-    }
-});
+document.getElementById("investigateFromModal")
+    ?.addEventListener("click", () => {
+        const incident = incidents.find(item => item.id === selectedIncidentId);
+
+        closeModal();
+        navigateTo("investigation");
+
+        if (incident) {
+            const input = document.getElementById("chatInput");
+
+            if (input) {
+                input.value = `Investigate ${incident.order}`;
+                input.focus();
+            }
+        }
+    });
 
 // ==========================================
 // KNOWLEDGE BASE
 // ==========================================
 
 function renderKnowledge() {
-    document.getElementById("knowledgeGrid").innerHTML =
-        runbooks.map(book => `
-            <div class="knowledge-card">
-                <span class="kb-id">${book.id}</span>
-                <h3>${book.title}</h3>
-                <p>${book.description}</p>
-                <span class="kb-tag">${book.tag}</span>
-            </div>
-        `).join("");
+    const grid = document.getElementById("knowledgeGrid");
+    if (!grid) return;
+
+    grid.innerHTML = runbooks.map(book => `
+        <div class="knowledge-card">
+            <span class="kb-id">${escapeHTML(book.id)}</span>
+            <h3>${escapeHTML(book.title)}</h3>
+            <p>${escapeHTML(book.description)}</p>
+            <span class="kb-tag">${escapeHTML(book.tag)}</span>
+        </div>
+    `).join("");
 }
 
 // ==========================================
-// DEMONSTRATION CHAT ASSISTANT
+// LIVE AI ASSISTANT
+// Requires POST /chat on the FastAPI backend.
 // ==========================================
 
 function addChatMessage(text, sender) {
     const chatArea = document.getElementById("chatArea");
+    if (!chatArea) return;
 
     const message = document.createElement("div");
     message.className = `chat-message ${sender}-message`;
@@ -444,81 +507,125 @@ function addChatMessage(text, sender) {
     content.className = "message-content";
 
     const heading = document.createElement("strong");
-    heading.textContent =
-        sender === "user" ? "You" : "OpsBridge Assistant";
+    heading.textContent = sender === "user" ? "You" : "OpsBridge Assistant";
 
     const paragraph = document.createElement("p");
     paragraph.textContent = text;
 
     content.append(heading, paragraph);
     message.append(avatar, content);
-    chatArea.appendChild(message);
 
+    chatArea.appendChild(message);
     chatArea.scrollTop = chatArea.scrollHeight;
 }
 
-function demoAssistant(question) {
-    const q = question.toLowerCase();
+async function askLiveAssistant(question) {
+    const response = await fetch(`${API_BASE_URL}/chat`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+        },
+        body: JSON.stringify({ question })
+    });
 
-    if (q.includes("critical")) {
-        const critical = incidents.filter(i => i.risk === "CRITICAL");
+    if (!response.ok) {
+        const body = await response.text();
 
-        return `Found ${critical.length} critical incidents: ${
-            critical.map(i => `${i.id} (${i.order})`).join(", ")
-        }. These require priority human review.`;
+        throw new Error(
+            `POST /chat returned HTTP ${response.status}. ${body.slice(0, 250)}`
+        );
     }
 
-    const orderMatch = question.toUpperCase().match(/ORD-\d+/);
-    const incidentMatch = question.toUpperCase().match(/EXC-\d+/);
+    const data = await response.json();
 
-    let matches = [];
-
-    if (incidentMatch) {
-        matches = incidents.filter(i => i.id === incidentMatch[0]);
-    } else if (orderMatch) {
-        matches = incidents.filter(i => i.order === orderMatch[0]);
-    }
-
-    if (matches.length) {
-        return matches.map(i =>
-            `${i.id} — ${i.type.replaceAll("_", " ")} (${i.risk}). ` +
-            `${i.summary} Evidence: ${i.evidence.join("; ")} ` +
-            `Suggested next step: ${i.actions[0]}`
-        ).join("\n\n");
-    }
-
-    return "I can currently look up the five sample incidents by order ID or incident ID, and list critical incidents. The real Groq-powered investigation agent will be connected through the Python backend in a later step.";
+    return data.answer ||
+        data.response ||
+        data.result ||
+        "The AI backend returned an empty response.";
 }
 
-document.getElementById("chatForm").addEventListener("submit", event => {
-    event.preventDefault();
+const chatForm = document.getElementById("chatForm");
 
-    const input = document.getElementById("chatInput");
-    const question = input.value.trim();
+if (chatForm) {
+    chatForm.addEventListener("submit", async event => {
+        event.preventDefault();
 
-    if (!question) return;
+        const input = document.getElementById("chatInput");
+        const question = input?.value.trim();
 
-    addChatMessage(question, "user");
-    input.value = "";
+        if (!question) return;
 
-    setTimeout(() => {
-        addChatMessage(demoAssistant(question), "assistant");
-    }, 250);
-});
+        addChatMessage(question, "user");
+        input.value = "";
+
+        const submitButton = chatForm.querySelector('button[type="submit"]');
+
+        if (submitButton) {
+            submitButton.disabled = true;
+        }
+
+        try {
+            addChatMessage(
+                "Investigating with the live OpsBridge AI agent…",
+                "assistant"
+            );
+
+            const answer = await askLiveAssistant(question);
+
+            // Replace the temporary status message with the actual answer.
+            const messages = document.querySelectorAll(
+                "#chatArea .assistant-message"
+            );
+
+            const lastMessage = messages[messages.length - 1];
+
+            const paragraph = lastMessage?.querySelector(
+                ".message-content p"
+            );
+
+            if (
+                paragraph &&
+                paragraph.textContent.includes("Investigating with the live")
+            ) {
+                paragraph.textContent = answer;
+            } else {
+                addChatMessage(answer, "assistant");
+            }
+
+        } catch (error) {
+            console.error("Live AI chat failed:", error);
+
+            addChatMessage(
+                `Live AI is not available yet. ${error.message} Check that the FastAPI /chat endpoint is added and that the Colab runtime is still running.`,
+                "assistant"
+            );
+
+        } finally {
+            if (submitButton) {
+                submitButton.disabled = false;
+            }
+        }
+    });
+}
 
 document.querySelectorAll("[data-question]").forEach(button => {
     button.addEventListener("click", () => {
         const input = document.getElementById("chatInput");
+
+        if (!input) return;
+
         input.value = button.dataset.question;
-        document.getElementById("chatForm").requestSubmit();
+
+        document.getElementById("chatForm")?.requestSubmit();
     });
 });
 
 // ==========================================
-// INITIALIZE APPLICATION
+// REFRESH AND INITIALIZE
 // ==========================================
 
-function initializeDashboard() {
+function refreshDashboard() {
     renderMetrics();
     renderRiskChart();
     renderCategories();
@@ -526,6 +633,11 @@ function initializeDashboard() {
     renderIncidentTable();
     renderHistory();
     renderKnowledge();
+}
+
+function initializeDashboard() {
+    refreshDashboard();
+    loadRealIncidents();
 }
 
 initializeDashboard();
