@@ -231,6 +231,8 @@
                     </div>
                 </div>
 
+                <!-- FILE UPLOAD -->
+
                 <div class="panel">
                     <div class="panel-header">
                         <div>
@@ -285,6 +287,54 @@
                         </p>
                     </div>
                 </div>
+
+                <!-- GOOGLE SHEETS INTEGRATION -->
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <div>
+                            <h3>Google Sheets Integration</h3>
+                            <p class="muted">
+                                Import Orders, Inventory and Dispatch directly from Google Sheets.
+                            </p>
+                        </div>
+                        <span class="backend-badge">CONNECTED SOURCE</span>
+                    </div>
+
+                    <div class="upload-grid">
+
+                        <div class="upload-card">
+                            <h3>01. Orders</h3>
+                            <p class="muted">Google Sheets Orders tab</p>
+                            <p class="upload-status">order_id · quantity</p>
+                        </div>
+
+                        <div class="upload-card">
+                            <h3>02. Inventory</h3>
+                            <p class="muted">Google Sheets Inventory tab</p>
+                            <p class="upload-status">order_id · available_quantity</p>
+                        </div>
+
+                        <div class="upload-card">
+                            <h3>03. Dispatch</h3>
+                            <p class="muted">Google Sheets Dispatch tab</p>
+                            <p class="upload-status">order_id · dispatched_quantity</p>
+                        </div>
+
+                    </div>
+
+                    <div class="upload-analysis">
+                        <button class="primary-button" id="syncGoogleSheets" type="button">
+                            Sync Google Sheets →
+                        </button>
+
+                        <p id="googleSheetsStatus" class="muted" aria-live="polite">
+                            Ready to synchronise operational data.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- DATA REQUIREMENTS -->
 
                 <div class="panel">
                     <div class="panel-header">
@@ -521,7 +571,7 @@
             <span>
                 AI-powered operations investigation
                 <span class="footer-separator">·</span>
-                v1.0.0
+                v1.1.0
             </span>
         </footer>
 
