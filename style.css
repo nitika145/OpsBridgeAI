@@ -1471,3 +1471,305 @@ tbody tr:hover {
         font-size: 14px;
     }
 }
+
+/* ==========================================
+   OPSBRIDGE AI — ENTERPRISE UI UPGRADE
+   Version 1.2
+   ========================================== */
+
+:root {
+    --bg: #f3f6fa;
+    --surface: #ffffff;
+    --sidebar: #101b2d;
+    --sidebar-soft: #1b2b42;
+    --primary: #3568d4;
+    --primary-dark: #2454b8;
+    --border: #e3e9f1;
+    --text: #17263c;
+    --muted: #718096;
+    --radius: 12px;
+    --shadow: 0 4px 16px rgba(22, 38, 60, 0.045);
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+}
+
+/* Sidebar */
+.sidebar {
+    background: var(--sidebar);
+    border-right: 1px solid #26364c;
+    width: 260px;
+    min-width: 260px;
+    padding: 27px 18px 20px;
+}
+
+.brand {
+    margin-bottom: 42px;
+}
+
+.brand-icon {
+    background: linear-gradient(135deg, #4385f5, #294fc1);
+    box-shadow: 0 5px 15px rgba(53, 104, 212, .25);
+}
+
+.nav-item {
+    padding: 13px 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    transition: all .2s ease;
+}
+
+.nav-item.active {
+    background: #263e60;
+    box-shadow: inset 3px 0 #62a0ff;
+}
+
+.nav-item:hover {
+    background: #20334d;
+}
+
+/* Main layout */
+.main-area {
+    margin-left: 260px;
+    width: calc(100% - 260px);
+}
+
+.topbar {
+    min-height: 76px;
+    padding: 14px 32px;
+    background: rgba(255,255,255,.97);
+    backdrop-filter: blur(12px);
+}
+
+.page-heading {
+    font-size: 21px;
+    letter-spacing: -.5px;
+}
+
+.content {
+    max-width: 1700px;
+    padding: 30px 32px 42px;
+}
+
+/* Page headings */
+.welcome-row h2,
+.section-intro h2 {
+    font-size: 23px;
+    letter-spacing: -.6px;
+}
+
+.muted {
+    line-height: 1.7;
+}
+
+/* KPI cards */
+.metric-card {
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 21px;
+    box-shadow: var(--shadow);
+    transition: transform .2s ease, box-shadow .2s ease;
+}
+
+.metric-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 9px 24px rgba(22, 38, 60, .08);
+}
+
+.metric-value {
+    font-size: 34px;
+    letter-spacing: -1px;
+}
+
+/* Panels */
+.panel {
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 23px;
+    box-shadow: var(--shadow);
+    margin-bottom: 22px;
+}
+
+.panel-header {
+    margin-bottom: 22px;
+}
+
+.panel-header h3,
+.panel h3 {
+    font-size: 15px;
+}
+
+/* Buttons */
+.primary-button {
+    background: var(--primary);
+    border-color: var(--primary);
+    border-radius: 8px;
+    padding: 11px 17px;
+    font-size: 12px;
+    box-shadow: 0 3px 8px rgba(53, 104, 212, .12);
+}
+
+.primary-button:hover {
+    background: var(--primary-dark);
+    border-color: var(--primary-dark);
+    transform: translateY(-1px);
+}
+
+.secondary-button {
+    border-radius: 8px;
+    padding: 10px 15px;
+}
+
+/* Tables */
+.table-wrap {
+    overflow-x: auto;
+    border-radius: 9px;
+}
+
+table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+thead th {
+    background: #f6f8fb;
+    color: #637188;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .55px;
+    padding: 14px 13px;
+    white-space: nowrap;
+}
+
+tbody td {
+    padding: 14px 13px;
+    border-bottom: 1px solid #edf0f5;
+    font-size: 12px;
+}
+
+tbody tr {
+    transition: background .15s ease;
+}
+
+tbody tr:hover {
+    background: #f7f9fc;
+}
+
+/* Filters and inputs */
+input,
+select,
+textarea {
+    border: 1px solid #dce3ed;
+    border-radius: 8px;
+    padding: 11px 12px;
+    background: #fff;
+    color: var(--text);
+    outline: none;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+    border-color: #6c95e8;
+    box-shadow: 0 0 0 3px rgba(53, 104, 212, .10);
+}
+
+/* Upload and knowledge cards */
+.upload-card,
+.knowledge-card {
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    transition: all .2s ease;
+}
+
+.upload-card:hover,
+.knowledge-card:hover {
+    border-color: #b8cbed;
+    box-shadow: var(--shadow);
+    transform: translateY(-2px);
+}
+
+/* AI investigation */
+.assistant-panel,
+.assistant-side {
+    border-radius: 13px;
+}
+
+.assistant-header {
+    padding-bottom: 17px;
+    border-bottom: 1px solid var(--border);
+}
+
+.chat-area {
+    background: #f8fafd;
+}
+
+.message-content {
+    border: 1px solid #e8edf5;
+    border-radius: 10px;
+}
+
+/* Status indicators */
+.environment-badge {
+    background: #f8fafc;
+    border-radius: 20px;
+    padding: 8px 13px;
+}
+
+.backend-badge {
+    border-radius: 20px;
+}
+
+/* Notices */
+.demo-notice {
+    border-radius: 10px;
+    padding: 14px 16px;
+}
+
+/* Accessibility */
+button:focus-visible,
+a:focus-visible {
+    outline: 3px solid rgba(53, 104, 212, .35);
+    outline-offset: 3px;
+}
+
+/* Responsive refinements */
+@media (max-width: 1100px) {
+    .sidebar {
+        width: 225px;
+        min-width: 225px;
+    }
+
+    .main-area {
+        margin-left: 225px;
+        width: calc(100% - 225px);
+    }
+}
+
+@media (max-width: 720px) {
+    .sidebar {
+        width: 255px;
+        min-width: 255px;
+    }
+
+    .main-area {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .content {
+        padding: 21px 15px 30px;
+    }
+
+    .panel {
+        padding: 16px;
+    }
+
+    .metric-value {
+        font-size: 27px;
+    }
+}
