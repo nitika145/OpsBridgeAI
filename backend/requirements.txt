@@ -7,3 +7,5 @@ openpyxl
 python-multipart
 groq
 scikit-learn
+gspread
+google-auth
