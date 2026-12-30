@@ -237,3 +237,294 @@ def get_delivery_estimates():
             in WAREHOUSE_DELIVERY_HOURS.items()
         ]
     }
+
+# ==========================================
+# GOOGLE SHEETS INVENTORY SYNCHRONIZATION
+# ==========================================
+
+def get_google_sheets_client():
+    credentials_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
+    spreadsheet_id = os.getenv("GOOGLE_SPREADSHEET_ID")
+
+    if not credentials_json or not spreadsheet_id:
+        raise HTTPException(
+            status_code=500,
+            detail="Google Sheets credentials or spreadsheet ID not configured"
+        )
+
+    try:
+        credentials = json.loads(credentials_json)
+        client = gspread.service_account_from_dict(credentials)
+        spreadsheet = client.open_by_key(spreadsheet_id)
+        return spreadsheet
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Google Sheets connection failed: {str(exc)}"
+        )
+
+
+@router.post("/sync-google-sheets")
+def sync_inventory_from_google_sheets():
+
+    spreadsheet = get_google_sheets_client()
+
+    try:
+        warehouse_rows = spreadsheet.worksheet(
+            "Warehouses"
+        ).get_all_records()
+
+        inventory_rows = spreadsheet.worksheet(
+            "WarehouseInventory"
+        ).get_all_records()
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not read Google Sheets tabs: {str(exc)}"
+        )
+
+    if not warehouse_rows:
+        raise HTTPException(400, "Warehouses tab is empty")
+
+    if not inventory_rows:
+        raise HTTPException(400, "WarehouseInventory tab is empty")
+
+    required_warehouse_columns = {
+        "warehouse_id", "warehouse_name", "city", "active"
+    }
+
+    required_inventory_columns = {
+        "warehouse_id", "product_id", "available_quantity"
+    }
+
+    if not required_warehouse_columns.issubset(
+        set(warehouse_rows[0].keys())
+    ):
+        raise HTTPException(
+            400,
+            "Warehouses tab is missing required columns"
+        )
+
+    if not required_inventory_columns.issubset(
+        set(inventory_rows[0].keys())
+    ):
+        raise HTTPException(
+            400,
+            "WarehouseInventory tab is missing required columns"
+        )
+
+    def parse_quantity(value):
+        quantity = int(value)
+
+        if quantity < 0:
+            raise ValueError("Stock quantity cannot be negative")
+
+        return quantity
+
+    def parse_active(value):
+        return str(value).strip().lower() in (
+            "1", "true", "yes", "active"
+        )
+
+    # Validate all rows before changing the database.
+    warehouses = []
+    warehouse_ids = set()
+
+    for row in warehouse_rows:
+        warehouse_id = str(row["warehouse_id"]).strip()
+
+        if not warehouse_id or warehouse_id in warehouse_ids:
+            raise HTTPException(
+                400,
+                f"Missing or duplicate warehouse ID: {warehouse_id}"
+            )
+
+        warehouse_ids.add(warehouse_id)
+
+        warehouses.append({
+            "warehouse_id": warehouse_id,
+            "warehouse_name": str(row["warehouse_name"]).strip(),
+            "city": str(row["city"]).strip(),
+            "active": int(parse_active(row["active"]))
+        })
+
+    inventory = []
+    seen_products = set()
+
+    try:
+        for row in inventory_rows:
+            warehouse_id = str(row["warehouse_id"]).strip()
+            product_id = str(row["product_id"]).strip()
+
+            if warehouse_id not in warehouse_ids:
+                raise ValueError(
+                    f"Unknown warehouse: {warehouse_id}"
+                )
+
+            if not product_id:
+                raise ValueError("Product ID cannot be empty")
+
+            key = (warehouse_id, product_id)
+
+            if key in seen_products:
+                raise ValueError(
+                    f"Duplicate inventory row: {key}"
+                )
+
+            seen_products.add(key)
+
+            inventory.append({
+                "warehouse_id": warehouse_id,
+                "product_id": product_id,
+                "available_quantity": parse_quantity(
+                    row["available_quantity"]
+                )
+            })
+
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(400, str(exc))
+
+    now = datetime.now(timezone.utc).isoformat()
+
+    added = 0
+    updated = 0
+    unchanged = 0
+
+    try:
+        with get_connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+
+            # Synchronize warehouse master records.
+            for warehouse in warehouses:
+                conn.execute("""
+                    INSERT INTO warehouses (
+                        warehouse_id,
+                        warehouse_name,
+                        city,
+                        active,
+                        created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(warehouse_id) DO UPDATE SET
+                        warehouse_name = excluded.warehouse_name,
+                        city = excluded.city,
+                        active = excluded.active
+                """, (
+                    warehouse["warehouse_id"],
+                    warehouse["warehouse_name"],
+                    warehouse["city"],
+                    warehouse["active"],
+                    now
+                ))
+
+            # Synchronize physical stock.
+            for item in inventory:
+                existing = conn.execute("""
+                    SELECT id, available_quantity, reserved_quantity
+                    FROM warehouse_inventory
+                    WHERE warehouse_id = ?
+                      AND product_id = ?
+                """, (
+                    item["warehouse_id"],
+                    item["product_id"]
+                )).fetchone()
+
+                new_quantity = item["available_quantity"]
+
+                if existing:
+                    old_quantity = existing["available_quantity"]
+                    reserved_quantity = existing["reserved_quantity"]
+
+                    if new_quantity < reserved_quantity:
+                        raise ValueError(
+                            f"Stock for {item['product_id']} at "
+                            f"{item['warehouse_id']} cannot be reduced "
+                            "below its reserved quantity"
+                        )
+
+                    if new_quantity == old_quantity:
+                        unchanged += 1
+                        continue
+
+                    conn.execute("""
+                        UPDATE warehouse_inventory
+                        SET available_quantity = ?,
+                            updated_at = ?
+                        WHERE warehouse_id = ?
+                          AND product_id = ?
+                    """, (
+                        new_quantity,
+                        now,
+                        item["warehouse_id"],
+                        item["product_id"]
+                    ))
+
+                    movement_type = "STOCK_SYNC_UPDATED"
+                    updated += 1
+
+                else:
+                    conn.execute("""
+                        INSERT INTO warehouse_inventory (
+                            id,
+                            warehouse_id,
+                            product_id,
+                            available_quantity,
+                            reserved_quantity,
+                            updated_at
+                        )
+                        VALUES (?, ?, ?, ?, 0, ?)
+                    """, (
+                        str(uuid.uuid4()),
+                        item["warehouse_id"],
+                        item["product_id"],
+                        new_quantity,
+                        now
+                    ))
+
+                    old_quantity = 0
+                    movement_type = "STOCK_SYNC_ADDED"
+                    added += 1
+
+                conn.execute("""
+                    INSERT INTO inventory_movements (
+                        movement_id,
+                        warehouse_id,
+                        product_id,
+                        movement_type,
+                        quantity,
+                        description,
+                        created_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    str(uuid.uuid4()),
+                    item["warehouse_id"],
+                    item["product_id"],
+                    movement_type,
+                    new_quantity - old_quantity,
+                    "Inventory synchronized from Google Sheets",
+                    now
+                ))
+
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+
+    except sqlite3.Error as exc:
+        raise HTTPException(
+            500,
+            f"Inventory synchronization failed: {str(exc)}"
+        )
+
+    return {
+        "status": "success",
+        "environment": "SIMULATED",
+        "source": "Google Sheets",
+        "warehouses_synced": len(warehouses),
+        "inventory_records_processed": len(inventory),
+        "records_added": added,
+        "records_updated": updated,
+        "records_unchanged": unchanged,
+        "reservations_preserved": True,
+        "synced_at": now
+    }
