@@ -13,6 +13,7 @@ Features:
 - Incident memory
 - CSV, Excel and JSON uploads
 - Google Sheets integration
+- Operations Engine order management
 - FastAPI REST API
 
 Run locally:
@@ -50,7 +51,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 # ---------------------------------------------------------
 
 APP_NAME = "OpsBridge AI"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -88,7 +89,9 @@ if GROQ_API_KEY:
 # ---------------------------------------------------------
 
 def get_db():
-    return sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=30)
+    conn.execute("PRAGMA busy_timeout = 30000")
+    return conn
 
 
 def init_db():
@@ -108,7 +111,7 @@ init_db()
 
 
 # ---------------------------------------------------------
-# 3. OPERATIONAL DATA
+# 3. OPERATIONAL SAMPLE DATA
 # ---------------------------------------------------------
 
 orders = pd.DataFrame([
@@ -913,6 +916,9 @@ def save_uploaded_dataset(dataset_type, filename, content):
     if not np.isfinite(frame[numeric_column]).all():
         raise ValueError("Quantities must be finite numbers.")
 
+    if (frame[numeric_column] < 0).any():
+        raise ValueError("Quantities cannot be negative.")
+
     records = json.loads(
         frame.to_json(
             orient="records",
@@ -977,6 +983,10 @@ def load_latest_uploaded_frames():
 # ---------------------------------------------------------
 # 11. ANALYZE UPLOADED DATA
 # ---------------------------------------------------------
+
+results = pd.DataFrame()
+rag_investigation_reports = []
+
 
 def analyze_uploaded_data():
 
@@ -1087,6 +1097,20 @@ app = FastAPI(
     version=APP_VERSION
 )
 
+
+# ---------------------------------------------------------
+# 13A. OPERATIONS ENGINE - ORDER MANAGEMENT
+# ---------------------------------------------------------
+
+from operations_engine.orders import router as orders_router
+
+app.include_router(orders_router)
+
+
+# ---------------------------------------------------------
+# 13B. CORS
+# ---------------------------------------------------------
+
 frontend_origin = os.getenv("FRONTEND_ORIGIN", "*")
 
 app.add_middleware(
@@ -1098,9 +1122,17 @@ app.add_middleware(
 )
 
 
+# ---------------------------------------------------------
+# 13C. REQUEST MODELS
+# ---------------------------------------------------------
+
 class ChatRequest(BaseModel):
     question: str
 
+
+# ---------------------------------------------------------
+# 14. CORE API ROUTES
+# ---------------------------------------------------------
 
 @app.get("/")
 def home():
@@ -1171,6 +1203,10 @@ def chat(request: ChatRequest):
             detail=str(exc)
         )
 
+
+# ---------------------------------------------------------
+# 15. DATASET API ROUTES
+# ---------------------------------------------------------
 
 @app.post("/datasets/upload")
 async def upload_dataset(
@@ -1247,7 +1283,7 @@ def analyze_datasets():
 
 
 # ---------------------------------------------------------
-# 14. GOOGLE SHEETS INTEGRATION
+# 16. GOOGLE SHEETS INTEGRATION
 # ---------------------------------------------------------
 
 @app.post("/datasets/google-sheets/sync")
@@ -1330,7 +1366,7 @@ def sync_google_sheets():
 
 
 # ---------------------------------------------------------
-# 15. APPLICATION STARTUP
+# 17. APPLICATION STARTUP
 # ---------------------------------------------------------
 
 @app.on_event("startup")
@@ -1342,11 +1378,13 @@ def startup_event():
     print("OpsBridge AI API started")
     print("Version:", APP_VERSION)
     print("Groq:", "Connected" if client else "Not configured")
-    print("Google Sheets:", (
+    print(
+        "Google Sheets:",
         "Configured"
         if GOOGLE_SPREADSHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON
         else "Not configured"
-    ))
+    )
     print("RAG: Available")
+    print("Operations Engine: Orders router loaded")
     print("Database:", DB_PATH)
     print("------------------------------------")
