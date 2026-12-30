@@ -1,7 +1,7 @@
 
-// ==========================================
-// OPSBRIDGE AI — LIVE FRONTEND APPLICATION
-// ==========================================
+ // ==========================================
+ // OPSBRIDGE AI — LIVE FRONTEND APPLICATION
+ // ==========================================
 
 const API_BASE_URL = "https://opsbridgeai.onrender.com";
 
@@ -935,6 +935,82 @@ document.getElementById("analyseUploadedData")
             updateUploadReadiness();
         }
     });
+
+// ==========================================
+// GOOGLE SHEETS INTEGRATION
+// ==========================================
+
+async function syncGoogleSheets() {
+    const button = document.getElementById("syncGoogleSheets");
+    const status = document.getElementById("googleSheetsStatus");
+
+    if (!button || !status) return;
+
+    button.disabled = true;
+    button.textContent = "Synchronising...";
+
+    status.textContent =
+        "Connecting to Google Sheets and importing operational data...";
+
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/datasets/google-sheets/sync`,
+            {
+                method: "POST",
+                headers: {
+                    "Accept": "application/json"
+                }
+            }
+        );
+
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error(
+                `Backend returned an invalid response (HTTP ${response.status}).`
+            );
+        }
+
+        if (!response.ok) {
+            const detail = typeof result.detail === "string"
+                ? result.detail
+                : JSON.stringify(result.detail || result);
+
+            throw new Error(detail || "Google Sheets synchronisation failed.");
+        }
+
+        const rows = result.imported_rows || {};
+
+        status.textContent =
+            `Sync successful! Orders: ${rows.Orders ?? 0}, ` +
+            `Inventory: ${rows.Inventory ?? 0}, ` +
+            `Dispatch: ${rows.Dispatch ?? 0}. ` +
+            `Incidents detected: ${result.exceptions_detected ?? 0}.`;
+
+        console.info("[OpsBridge] Google Sheets sync completed:", result);
+
+        // Reload incidents after backend analysis
+        await loadRealIncidents();
+
+        // Open incident monitoring
+        navigateTo("incidents");
+
+    } catch (error) {
+        console.error("Google Sheets sync failed:", error);
+
+        status.textContent =
+            `Sync failed: ${error.message}`;
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Sync Google Sheets →";
+    }
+}
+
+document.getElementById("syncGoogleSheets")
+    ?.addEventListener("click", syncGoogleSheets);
 
 // ==========================================
 // REFRESH AND INITIALIZE
