@@ -12,10 +12,11 @@ Features:
 - Read-only AI agent tools
 - Incident memory
 - CSV, Excel and JSON uploads
+- Google Sheets integration
 - FastAPI REST API
 
 Run locally:
-    uvicorn main:app --reload
+uvicorn main:app --reload
 """
 
 import os
@@ -28,6 +29,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 import numpy as np
+import gspread
 
 from fastapi import (
     FastAPI,
@@ -42,16 +44,16 @@ from pydantic import BaseModel
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
+
 # ---------------------------------------------------------
 # 1. CONFIGURATION
 # ---------------------------------------------------------
 
 APP_NAME = "OpsBridge AI"
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 BASE_DIR = Path(__file__).resolve().parent
 
-# Set OPSBRIDGE_DB_PATH to a persistent disk location in hosting.
 DB_PATH = os.getenv(
     "OPSBRIDGE_DB_PATH",
     str(BASE_DIR / "opsbridge_data.db")
@@ -61,6 +63,14 @@ MAX_UPLOAD_SIZE = 15 * 1024 * 1024
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 AI_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+
+GOOGLE_SPREADSHEET_ID = os.getenv(
+    "GOOGLE_SPREADSHEET_ID", ""
+).strip()
+
+GOOGLE_SERVICE_ACCOUNT_JSON = os.getenv(
+    "GOOGLE_SERVICE_ACCOUNT_JSON", ""
+).strip()
 
 client = None
 
@@ -100,9 +110,6 @@ init_db()
 # ---------------------------------------------------------
 # 3. OPERATIONAL DATA
 # ---------------------------------------------------------
-
-# Sample records are initial test fixtures.
-# Uploading real datasets replaces the active analysis data.
 
 orders = pd.DataFrame([
     {"order_id": "ORD-1001", "quantity": 100},
@@ -172,7 +179,6 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
 
         counter += 1
 
-    # Duplicate dispatch records
     duplicate_rows = dispatch_df[
         dispatch_df.duplicated(
             subset=["order_id"],
@@ -192,7 +198,6 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
         dispatch_df["order_id"].astype(str)
     )["dispatched_quantity"].sum()
 
-    # Check each order
     for _, order in orders_df.iterrows():
 
         oid = str(order["order_id"])
@@ -238,7 +243,6 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
                 f"excess: {sent - ordered}."
             )
 
-    # Dispatch records with unknown order IDs
     known_orders = set(
         orders_df["order_id"].astype(str)
     )
@@ -293,9 +297,10 @@ def investigate_exception(
         if not stock.empty else None
     )
 
-    sent = float(
-        shipment["dispatched_quantity"].sum()
-    ) if not shipment.empty else 0.0
+    sent = (
+        float(shipment["dispatched_quantity"].sum())
+        if not shipment.empty else 0.0
+    )
 
     evidence = [
         f"Order rows: {len(order)}; ordered quantity: {ordered}",
@@ -485,7 +490,6 @@ def rag_ai_investigate(report):
 
     retrieved = retrieve_knowledge(query, top_k=2)
 
-    # Rule-based fallback when no API key is configured
     if not client:
 
         return {
@@ -626,11 +630,9 @@ def get_dispatch_history(order_id):
 
 
 def search_runbooks(query):
-
     return retrieve_knowledge(query, top_k=3)
 
 
-# Read-only function definitions exposed to Groq
 agent_tools = [
     {
         "type": "function",
@@ -1085,8 +1087,6 @@ app = FastAPI(
     version=APP_VERSION
 )
 
-# Set FRONTEND_ORIGIN in hosting to your GitHub Pages URL.
-# During development, "*" permits any origin.
 frontend_origin = os.getenv("FRONTEND_ORIGIN", "*")
 
 app.add_middleware(
@@ -1121,6 +1121,11 @@ def health():
         "version": APP_VERSION,
         "groq": "connected" if client else "not_configured",
         "rag": "available",
+        "google_sheets": (
+            "configured"
+            if GOOGLE_SPREADSHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON
+            else "not_configured"
+        ),
         "incident_count": len(rag_investigation_reports)
     }
 
@@ -1182,7 +1187,6 @@ async def upload_dataset(
         )
 
     try:
-
         return {
             "status": "uploaded",
             **save_uploaded_dataset(
@@ -1230,7 +1234,6 @@ def list_datasets():
 def analyze_datasets():
 
     try:
-
         return {
             "status": "analysis_complete",
             **analyze_uploaded_data()
@@ -1244,7 +1247,90 @@ def analyze_datasets():
 
 
 # ---------------------------------------------------------
-# 14. APPLICATION STARTUP
+# 14. GOOGLE SHEETS INTEGRATION
+# ---------------------------------------------------------
+
+@app.post("/datasets/google-sheets/sync")
+def sync_google_sheets():
+
+    if not GOOGLE_SPREADSHEET_ID or not GOOGLE_SERVICE_ACCOUNT_JSON:
+        raise HTTPException(
+            status_code=500,
+            detail="Google Sheets environment variables are missing."
+        )
+
+    try:
+
+        credentials = json.loads(
+            GOOGLE_SERVICE_ACCOUNT_JSON
+        )
+
+        google_client = gspread.service_account_from_dict(
+            credentials
+        )
+
+        spreadsheet = google_client.open_by_key(
+            GOOGLE_SPREADSHEET_ID
+        )
+
+        tabs = {
+            "Orders": "orders",
+            "Inventory": "inventory",
+            "Dispatch": "dispatch"
+        }
+
+        imported_rows = {}
+
+        for tab_name, dataset_type in tabs.items():
+
+            worksheet = spreadsheet.worksheet(tab_name)
+
+            records = worksheet.get_all_records()
+
+            if not records:
+                raise ValueError(
+                    f"Google Sheet tab '{tab_name}' is empty."
+                )
+
+            dataframe = pd.DataFrame(records)
+
+            csv_content = dataframe.to_csv(
+                index=False
+            ).encode("utf-8")
+
+            saved = save_uploaded_dataset(
+                dataset_type,
+                f"google_sheets_{dataset_type}.csv",
+                csv_content
+            )
+
+            imported_rows[tab_name] = saved["rows"]
+
+        analysis_result = analyze_uploaded_data()
+
+        return {
+            "status": "success",
+            "source": "Google Sheets",
+            "imported_rows": imported_rows,
+            "orders_checked": analysis_result["orders_checked"],
+            "inventory_records": analysis_result["inventory_records"],
+            "dispatch_records": analysis_result["dispatch_records"],
+            "exceptions_detected": analysis_result["exceptions_detected"],
+            "message": "Google Sheets sync and analysis completed."
+        }
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Google Sheets sync failed: {str(exc)}"
+        )
+
+
+# ---------------------------------------------------------
+# 15. APPLICATION STARTUP
 # ---------------------------------------------------------
 
 @app.on_event("startup")
@@ -1256,6 +1342,11 @@ def startup_event():
     print("OpsBridge AI API started")
     print("Version:", APP_VERSION)
     print("Groq:", "Connected" if client else "Not configured")
+    print("Google Sheets:", (
+        "Configured"
+        if GOOGLE_SPREADSHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON
+        else "Not configured"
+    ))
     print("RAG: Available")
     print("Database:", DB_PATH)
     print("------------------------------------")
