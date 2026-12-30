@@ -139,8 +139,6 @@ Set your API key as an environment variable:
 GROQ_API_KEY=your_groq_api_key
 ```
 
-Do not commit API keys or other secrets to GitHub.
-
 ### 5. Start the backend
 
 ```bash
@@ -159,13 +157,6 @@ API documentation:
 http://127.0.0.1:8000/docs
 ```
 
-## 🔐 Security and Operational Notes
-
-- AI recommendations are intended to support human investigation, not replace operational approvals.
-- The current deployment is a demonstration and development platform, not a production-hardened multi-tenant service.
-- Authentication, workspace isolation, persistent production storage, and additional operational security controls are future enhancements.
-- Keep API credentials in environment variables.
-
 ## 🗺️ Roadmap
 
 - [ ] Multi-user authentication and workspace isolation
@@ -178,8 +169,6 @@ http://127.0.0.1:8000/docs
 - [ ] Advanced monitoring and reporting
 
 ## 👩‍💻 Author
-
-**Nitika Khurana**
 
 GitHub: https://github.com/nitika145
 
