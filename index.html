@@ -1,10 +1,11 @@
-
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="OpsBridge AI - Industrial Operations Intelligence and AI-powered incident investigation platform">
+    <meta name="description" content="OpsBridge AI - Industrial Operations Intelligence, AI incident investigation, order management, inventory and intelligent warehouse routing.">
+    <meta name="theme-color" content="#101827">
     <title>OpsBridge AI | Operations Intelligence</title>
 
     <link rel="stylesheet" href="style.css">
@@ -15,6 +16,8 @@
 
 <body>
 <div class="app-shell">
+
+    <!-- SIDEBAR -->
 
     <aside class="sidebar" id="sidebar">
 
@@ -29,6 +32,7 @@
         <div class="workspace-label">WORKSPACE</div>
 
         <nav class="navigation">
+
             <button class="nav-item active" data-page="overview">
                 <span class="nav-icon">▦</span> Overview
             </button>
@@ -36,6 +40,22 @@
             <button class="nav-item" data-page="data">
                 <span class="nav-icon">⇧</span> Data Management
             </button>
+
+            <div class="workspace-label">OPERATIONS</div>
+
+            <button class="nav-item" data-page="orders">
+                <span class="nav-icon">▣</span> Orders Management
+            </button>
+
+            <button class="nav-item" data-page="inventory">
+                <span class="nav-icon">▤</span> Inventory & Warehouses
+            </button>
+
+            <button class="nav-item" data-page="routing">
+                <span class="nav-icon">⇄</span> Smart Warehouse Routing
+            </button>
+
+            <div class="workspace-label">INTELLIGENCE</div>
 
             <button class="nav-item" data-page="incidents">
                 <span class="nav-icon">◈</span> Incident Monitoring
@@ -53,9 +73,11 @@
             <button class="nav-item" data-page="history">
                 <span class="nav-icon">◷</span> Incident History
             </button>
+
         </nav>
 
         <div class="sidebar-bottom">
+
             <div class="connection-card">
                 <div class="connection-heading">
                     <span class="status-dot" id="connectionDot"></span>
@@ -73,35 +95,51 @@
                     <div class="profile-role">Administrator</div>
                 </div>
             </div>
+
         </div>
     </aside>
+
+    <!-- MAIN APPLICATION -->
 
     <main class="main-area">
 
         <header class="topbar">
+
             <div class="topbar-left">
+
                 <button class="mobile-menu" id="mobileMenu" aria-label="Open navigation">☰</button>
+
                 <div>
                     <div class="breadcrumb">
                         Workspace <span>/</span>
                         <strong id="pageBreadcrumb">Overview</strong>
                     </div>
-                    <div class="page-heading" id="pageHeading">Operations Overview</div>
+
+                    <div class="page-heading" id="pageHeading">
+                        Operations Overview
+                    </div>
                 </div>
+
             </div>
 
             <div class="topbar-right">
+
                 <span class="environment-badge">
                     <span class="status-dot" id="topConnectionDot"></span>
                     <span id="topConnectionStatus">CONNECTING</span>
                 </span>
+
                 <div class="top-avatar">OB</div>
+
             </div>
+
         </header>
 
         <div class="content">
 
-            <!-- OVERVIEW -->
+            <!-- =====================================
+                 OVERVIEW
+            ====================================== -->
 
             <section class="page active" id="page-overview">
 
@@ -112,6 +150,7 @@
                             Monitor exceptions, investigate operational risks and explore system evidence.
                         </p>
                     </div>
+
                     <button class="primary-button" data-navigate="incidents">
                         View incidents <span>→</span>
                     </button>
@@ -165,6 +204,7 @@
                 </div>
 
                 <div class="overview-grid">
+
                     <div class="panel">
                         <div class="panel-header">
                             <div>
@@ -172,7 +212,9 @@
                                 <p class="muted">Incidents grouped by risk level</p>
                             </div>
                         </div>
+
                         <div class="chart-area" id="riskChart"></div>
+
                         <div class="chart-legend">
                             <span><i class="legend-dot critical-dot"></i> Critical</span>
                             <span><i class="legend-dot high-dot"></i> High</span>
@@ -187,17 +229,23 @@
                                 <p class="muted">Detected operational patterns</p>
                             </div>
                         </div>
+
                         <div class="category-list" id="categoryList"></div>
                     </div>
+
                 </div>
 
                 <div class="panel">
+
                     <div class="panel-header">
                         <div>
                             <h3>Recent incidents</h3>
                             <p class="muted">Latest detected operational exceptions</p>
                         </div>
-                        <button class="text-button" data-navigate="incidents">View all →</button>
+
+                        <button class="text-button" data-navigate="incidents">
+                            View all →
+                        </button>
                     </div>
 
                     <div class="table-wrap">
@@ -215,10 +263,14 @@
                             <tbody id="recentIncidents"></tbody>
                         </table>
                     </div>
+
                 </div>
+
             </section>
 
-            <!-- DATA MANAGEMENT -->
+            <!-- =====================================
+                 DATA MANAGEMENT
+            ====================================== -->
 
             <section class="page" id="page-data">
 
@@ -231,14 +283,13 @@
                     </div>
                 </div>
 
-                <!-- FILE UPLOAD -->
-
                 <div class="panel">
+
                     <div class="panel-header">
                         <div>
                             <h3>Upload operational datasets</h3>
                             <p class="muted">
-                                Supported formats: CSV, XLSX and JSON.
+                                Supported formats: CSV, XLSX, XLS and JSON.
                                 Maximum file size: 15 MB.
                             </p>
                         </div>
@@ -279,18 +330,23 @@
                     </div>
 
                     <div class="upload-analysis">
+
                         <button class="primary-button" id="analyseUploadedData" type="button" disabled>
                             Analyse Uploaded Data →
                         </button>
+
                         <p id="analysisStatus" class="muted">
                             Upload all three datasets before analysis.
                         </p>
+
                     </div>
+
                 </div>
 
-                <!-- GOOGLE SHEETS INTEGRATION -->
+                <!-- GOOGLE SHEETS: EXISTING DATASETS -->
 
                 <div class="panel">
+
                     <div class="panel-header">
                         <div>
                             <h3>Google Sheets Integration</h3>
@@ -298,6 +354,7 @@
                                 Import Orders, Inventory and Dispatch directly from Google Sheets.
                             </p>
                         </div>
+
                         <span class="backend-badge">CONNECTED SOURCE</span>
                     </div>
 
@@ -324,6 +381,7 @@
                     </div>
 
                     <div class="upload-analysis">
+
                         <button class="primary-button" id="syncGoogleSheets" type="button">
                             Sync Google Sheets →
                         </button>
@@ -331,12 +389,15 @@
                         <p id="googleSheetsStatus" class="muted" aria-live="polite">
                             Ready to synchronise operational data.
                         </p>
+
                     </div>
+
                 </div>
 
                 <!-- DATA REQUIREMENTS -->
 
                 <div class="panel">
+
                     <div class="panel-header">
                         <div>
                             <h3>Dataset requirements</h3>
@@ -349,11 +410,505 @@
                         <li><strong>Inventory:</strong> order_id, available_quantity</li>
                         <li><strong>Dispatch:</strong> order_id, dispatched_quantity</li>
                     </ul>
+
                 </div>
 
             </section>
 
-            <!-- INCIDENT MONITORING -->
+            <!-- =====================================
+                 ORDERS MANAGEMENT
+            ====================================== -->
+
+            <section class="page" id="page-orders">
+
+                <div class="section-intro">
+                    <div>
+                        <h2>Orders Management</h2>
+                        <p class="muted">
+                            Monitor operational orders and their processing status.
+                        </p>
+                    </div>
+
+                    <span class="backend-badge">OPERATIONS API</span>
+                </div>
+
+                <div class="metric-grid">
+
+                    <div class="metric-card">
+                        <div class="metric-top">
+                            <span>Total orders</span>
+                            <span class="metric-symbol purple">▣</span>
+                        </div>
+                        <div class="metric-value" id="ordersTotalMetric">—</div>
+                        <div class="metric-foot">Registered orders</div>
+                    </div>
+
+                    <div class="metric-card">
+                        <div class="metric-top">
+                            <span>Created</span>
+                            <span class="metric-symbol blue">◷</span>
+                        </div>
+                        <div class="metric-value" id="ordersCreatedMetric">—</div>
+                        <div class="metric-foot">Awaiting confirmation</div>
+                    </div>
+
+                    <div class="metric-card">
+                        <div class="metric-top">
+                            <span>Confirmed</span>
+                            <span class="metric-symbol orange">✓</span>
+                        </div>
+                        <div class="metric-value" id="ordersConfirmedMetric">—</div>
+                        <div class="metric-foot">Confirmed orders</div>
+                    </div>
+
+                    <div class="metric-card">
+                        <div class="metric-top">
+                            <span>Cancelled</span>
+                            <span class="metric-symbol red">×</span>
+                        </div>
+                        <div class="metric-value" id="ordersCancelledMetric">—</div>
+                        <div class="metric-foot">Cancelled orders</div>
+                    </div>
+
+                </div>
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Order Registry</h3>
+                            <p class="muted">
+                                Live order records from the operations backend.
+                            </p>
+                        </div>
+
+                        <button class="primary-button" id="refreshOrders" type="button">
+                            ↻ Refresh Orders
+                        </button>
+
+                    </div>
+
+                    <p id="ordersDashboardStatus" class="muted" aria-live="polite">
+                        Waiting for backend connection.
+                    </p>
+
+                    <div class="table-wrap">
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ORDER ID</th>
+                                    <th>STATUS</th>
+                                    <th>CREATED</th>
+                                    <th>ACTION</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="ordersDashboardTable">
+                                <tr>
+                                    <td colspan="4">Load orders to view records.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                    </div>
+
+                </div>
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Order Operations</h3>
+                            <p class="muted">
+                                Operational order processing is managed by the backend.
+                            </p>
+                        </div>
+                    </div>
+
+                    <p class="muted">
+                        Order creation, status transitions and order events are available
+                        through the Operations API.
+                    </p>
+
+                    <a href="https://opsbridgeai.onrender.com/docs"
+                       target="_blank" rel="noopener noreferrer">
+                        Open API Documentation →
+                    </a>
+
+                </div>
+
+            </section>
+
+            <!-- =====================================
+                 INVENTORY AND WAREHOUSES
+            ====================================== -->
+
+            <section class="page" id="page-inventory">
+
+                <div class="section-intro">
+
+                    <div>
+                        <h2>Inventory & Warehouses</h2>
+                        <p class="muted">
+                            Monitor multi-warehouse stock, reservations and product availability.
+                        </p>
+                    </div>
+
+                    <span class="backend-badge">SIMULATED ENVIRONMENT</span>
+
+                </div>
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Warehouse Network</h3>
+                            <p class="muted">
+                                Registered operational warehouse locations.
+                            </p>
+                        </div>
+
+                        <button class="primary-button" id="refreshWarehouses" type="button">
+                            ↻ Refresh Warehouses
+                        </button>
+                    </div>
+
+                    <p id="warehouseDashboardStatus" class="muted" aria-live="polite">
+                        Waiting for backend connection.
+                    </p>
+
+                    <div class="table-wrap">
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>WAREHOUSE ID</th>
+                                    <th>WAREHOUSE NAME</th>
+                                    <th>CITY</th>
+                                    <th>STATUS</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="warehouseDashboardTable">
+                                <tr>
+                                    <td colspan="4">Load warehouses to view records.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                    </div>
+
+                </div>
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Stock Availability</h3>
+                            <p class="muted">
+                                Track stock quantities across all warehouses.
+                            </p>
+                        </div>
+
+                        <button class="secondary-button" id="refreshStock" type="button">
+                            ↻ Refresh Stock
+                        </button>
+                    </div>
+
+                    <p id="stockDashboardStatus" class="muted" aria-live="polite">
+                        Stock information has not been loaded.
+                    </p>
+
+                    <div class="table-wrap">
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>PRODUCT ID</th>
+                                    <th>WAREHOUSE</th>
+                                    <th>AVAILABLE</th>
+                                    <th>RESERVED</th>
+                                    <th>SELLABLE</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="stockDashboardTable">
+                                <tr>
+                                    <td colspan="5">Load stock to view inventory.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                    </div>
+
+                </div>
+
+                <!-- WAREHOUSE GOOGLE SHEETS SYNC -->
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Warehouse Data Synchronisation</h3>
+                            <p class="muted">
+                                Synchronise warehouse and warehouse inventory records from Google Sheets.
+                            </p>
+                        </div>
+
+                        <span class="backend-badge">GOOGLE SHEETS</span>
+                    </div>
+
+                    <div class="upload-grid">
+
+                        <div class="upload-card">
+                            <h3>01. Warehouses</h3>
+                            <p class="muted">
+                                Google Sheets: Warehouses tab
+                            </p>
+                            <p class="upload-status">
+                                warehouse_id · warehouse_name · city · active
+                            </p>
+                        </div>
+
+                        <div class="upload-card">
+                            <h3>02. Warehouse Inventory</h3>
+                            <p class="muted">
+                                Google Sheets: WarehouseInventory tab
+                            </p>
+                            <p class="upload-status">
+                                warehouse_id · product_id · available_quantity · reserved_quantity
+                            </p>
+                        </div>
+
+                    </div>
+
+                    <div class="upload-analysis">
+
+                        <button class="primary-button"
+                                id="syncWarehouseSheets"
+                                type="button">
+                            Sync Warehouse Data →
+                        </button>
+
+                        <p id="warehouseSyncStatus" class="muted" aria-live="polite">
+                            Ready to synchronise warehouse data.
+                        </p>
+
+                    </div>
+
+                    <p class="muted">
+                        The backend preserves existing stock reservations during synchronisation.
+                    </p>
+
+                </div>
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Inventory Operations</h3>
+                            <p class="muted">
+                                Stock movements and reservation controls.
+                            </p>
+                        </div>
+                    </div>
+
+                    <p class="muted">
+                        Inventory addition, reservation and movement history are managed
+                        through the backend API.
+                    </p>
+
+                    <a href="https://opsbridgeai.onrender.com/docs"
+                       target="_blank" rel="noopener noreferrer">
+                        Open Inventory API →
+                    </a>
+
+                </div>
+
+            </section>
+
+            <!-- =====================================
+                 SMART WAREHOUSE ROUTING
+            ====================================== -->
+
+            <section class="page" id="page-routing">
+
+                <div class="section-intro">
+
+                    <div>
+                        <h2>Smart Warehouse Routing</h2>
+                        <p class="muted">
+                            Recommend warehouse allocation based on available inventory
+                            and delivery service-level agreements.
+                        </p>
+                    </div>
+
+                    <span class="backend-badge">SIMULATED ENVIRONMENT</span>
+
+                </div>
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Routing Request</h3>
+                            <p class="muted">
+                                Enter product requirements to evaluate warehouse fulfilment.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="upload-grid">
+
+                        <div class="upload-card">
+                            <label for="routeProductId">
+                                Product ID
+                            </label>
+                            <input id="routeProductId"
+                                   type="text"
+                                   value="SKU-1001"
+                                   placeholder="Example: SKU-1001">
+                        </div>
+
+                        <div class="upload-card">
+                            <label for="routeQuantity">
+                                Required Quantity
+                            </label>
+                            <input id="routeQuantity"
+                                   type="number"
+                                   min="1"
+                                   value="60">
+                        </div>
+
+                        <div class="upload-card">
+                            <label for="routeDestination">
+                                Destination City
+                            </label>
+                            <input id="routeDestination"
+                                   type="text"
+                                   value="Chandigarh">
+                        </div>
+
+                        <div class="upload-card">
+                            <label for="routeSla">
+                                Maximum Delivery Hours
+                            </label>
+                            <input id="routeSla"
+                                   type="number"
+                                   min="1"
+                                   value="24">
+                        </div>
+
+                    </div>
+
+                    <div class="upload-analysis">
+
+                        <button class="primary-button"
+                                id="generateRouting"
+                                type="button">
+                            Generate Routing Recommendation →
+                        </button>
+
+                        <p id="routingDashboardStatus"
+                           class="muted"
+                           aria-live="polite">
+                            Ready to evaluate warehouse allocation.
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <!-- ROUTING DECISION -->
+
+                <div class="panel" id="routingResultPanel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Routing Decision</h3>
+                            <p class="muted">
+                                Recommended fulfilment strategy.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div id="routingRecommendation"
+                         aria-live="polite">
+                        <p class="muted">
+                            No recommendation generated yet.
+                        </p>
+                    </div>
+
+                </div>
+
+                <!-- WAREHOUSE OPTIONS -->
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Warehouse Evaluation</h3>
+                            <p class="muted">
+                                Warehouse stock, delivery estimate and SLA eligibility.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap">
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>WAREHOUSE</th>
+                                    <th>SELLABLE STOCK</th>
+                                    <th>DELIVERY HOURS</th>
+                                    <th>SLA</th>
+                                    <th>ELIGIBILITY</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="routingWarehouseTable">
+                                <tr>
+                                    <td colspan="5">
+                                        Generate a recommendation to evaluate warehouses.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                    </div>
+
+                </div>
+
+                <div class="panel">
+
+                    <div class="panel-header">
+                        <div>
+                            <h3>Execution Control</h3>
+                            <p class="muted">
+                                Recommendations and actual fulfilment execution are separate operations.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="demo-notice">
+                        <span>ⓘ</span>
+                        Routing currently generates recommendations only.
+                        Stock reservation and shipment execution are not enabled here.
+                    </div>
+
+                    <div id="routingExecutionStatus" class="muted">
+                        Execution status: NOT EXECUTED
+                    </div>
+
+                </div>
+
+            </section>
+
+            <!-- =====================================
+                 INCIDENT MONITORING
+            ====================================== -->
 
             <section class="page" id="page-incidents">
 
@@ -367,7 +922,9 @@
                 </div>
 
                 <div class="filter-row">
-                    <input type="search" id="incidentSearch"
+
+                    <input type="search"
+                           id="incidentSearch"
                            placeholder="Search incident or order ID...">
 
                     <select id="riskFilter">
@@ -386,9 +943,11 @@
                         <option value="INSUFFICIENT_INVENTORY">Insufficient inventory</option>
                         <option value="UNKNOWN_ORDER">Unknown order</option>
                     </select>
+
                 </div>
 
                 <div class="panel">
+
                     <div class="table-wrap">
                         <table>
                             <thead>
@@ -401,25 +960,36 @@
                                     <th>ACTION</th>
                                 </tr>
                             </thead>
+
                             <tbody id="incidentTable"></tbody>
                         </table>
                     </div>
+
                     <div class="table-footer" id="incidentCount"></div>
+
                 </div>
+
             </section>
 
-            <!-- AI INVESTIGATION -->
+            <!-- =====================================
+                 AI INVESTIGATION
+            ====================================== -->
 
             <section class="page" id="page-investigation">
 
                 <div class="section-intro">
+
                     <div>
                         <h2>AI Investigation Assistant</h2>
                         <p class="muted">
                             Explore operational incidents using an AI-assisted investigation workflow.
                         </p>
                     </div>
-                    <span class="backend-badge" id="aiBackendStatus">CONNECTING</span>
+
+                    <span class="backend-badge" id="aiBackendStatus">
+                        CONNECTING
+                    </span>
+
                 </div>
 
                 <div class="investigation-layout">
@@ -440,8 +1010,11 @@
                         </div>
 
                         <div class="chat-area" id="chatArea">
+
                             <div class="chat-message assistant-message">
+
                                 <div class="chat-avatar">✳</div>
+
                                 <div class="message-content">
                                     <strong>OpsBridge Assistant</strong>
                                     <p>
@@ -449,28 +1022,44 @@
                                         inspect evidence, retrieve runbooks and understand root causes.
                                     </p>
                                 </div>
+
                             </div>
+
                         </div>
 
                         <div class="suggestion-row">
-                            <button class="suggestion" data-question="Investigate ORD-1002">
+
+                            <button class="suggestion"
+                                    data-question="Investigate ORD-1002">
                                 Investigate ORD-1002
                             </button>
-                            <button class="suggestion" data-question="Show critical incidents">
+
+                            <button class="suggestion"
+                                    data-question="Show critical incidents">
                                 Show critical incidents
                             </button>
+
                         </div>
 
                         <form id="chatForm" class="chat-input-row">
-                            <input type="text" id="chatInput"
+
+                            <input type="text"
+                                   id="chatInput"
                                    placeholder="Ask about an incident or order..."
                                    autocomplete="off">
-                            <button class="send-button" type="submit" aria-label="Send message">↑</button>
+
+                            <button class="send-button"
+                                    type="submit"
+                                    aria-label="Send message">
+                                ↑
+                            </button>
+
                         </form>
 
                     </div>
 
                     <div class="panel assistant-side">
+
                         <h3>Investigation capabilities</h3>
 
                         <div class="capability-item">
@@ -504,40 +1093,57 @@
                                 <p>Keep operational changes under human control.</p>
                             </div>
                         </div>
+
                     </div>
 
                 </div>
+
             </section>
 
-            <!-- KNOWLEDGE BASE -->
+            <!-- =====================================
+                 KNOWLEDGE BASE
+            ====================================== -->
 
             <section class="page" id="page-knowledge">
+
                 <div class="section-intro">
+
                     <div>
                         <h2>Knowledge Base</h2>
                         <p class="muted">
                             Operational runbooks available to the investigation engine.
                         </p>
                     </div>
+
                     <span class="count-badge">4 RUNBOOKS</span>
+
                 </div>
+
                 <div class="knowledge-grid" id="knowledgeGrid"></div>
+
             </section>
 
-            <!-- INCIDENT HISTORY -->
+            <!-- =====================================
+                 INCIDENT HISTORY
+            ====================================== -->
 
             <section class="page" id="page-history">
+
                 <div class="section-intro">
+
                     <div>
                         <h2>Incident History</h2>
                         <p class="muted">
                             Browse the available incident investigation records.
                         </p>
                     </div>
+
                 </div>
 
                 <div class="panel">
+
                     <div class="table-wrap">
+
                         <table>
                             <thead>
                                 <tr>
@@ -549,60 +1155,91 @@
                                     <th></th>
                                 </tr>
                             </thead>
+
                             <tbody id="historyTable"></tbody>
+
                         </table>
+
                     </div>
+
                 </div>
 
                 <p class="muted history-note">
                     Incident history reflects the records currently returned by the backend.
                     Long-term persistence depends on the configured database storage.
                 </p>
+
             </section>
 
         </div>
 
+        <!-- FOOTER -->
+
         <footer class="footer">
+
             <span>
                 OpsBridge AI
                 <span class="footer-separator">·</span>
                 Operations Intelligence Platform
             </span>
+
             <span>
                 AI-powered operations investigation
                 <span class="footer-separator">·</span>
-                v1.1.0
+                v1.2.0
             </span>
+
         </footer>
 
     </main>
+
 </div>
 
-<!-- INCIDENT DETAIL MODAL -->
+<!-- =====================================
+     INCIDENT DETAIL MODAL
+====================================== -->
 
 <div class="modal-backdrop" id="incidentModal">
+
     <div class="modal">
 
         <div class="modal-header">
+
             <div>
                 <span class="eyebrow">INCIDENT DETAILS</span>
                 <h2 id="modalTitle">Incident</h2>
             </div>
-            <button class="close-button" id="closeModal" aria-label="Close">×</button>
+
+            <button class="close-button"
+                    id="closeModal"
+                    aria-label="Close">
+                ×
+            </button>
+
         </div>
 
         <div id="modalContent"></div>
 
         <div class="modal-footer">
-            <button class="secondary-button" id="modalCloseButton">Close</button>
+
+            <button class="secondary-button" id="modalCloseButton">
+                Close
+            </button>
+
             <button class="primary-button" id="investigateFromModal">
                 Open AI Assistant →
             </button>
+
         </div>
 
     </div>
+
 </div>
 
+<!-- APPLICATION SCRIPT -->
+
 <script src="script.js"></script>
+
 </body>
 </html>
+```
