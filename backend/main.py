@@ -1103,6 +1103,7 @@ app = FastAPI(
 # ---------------------------------------------------------
 
 from operations_engine.orders import router as orders_router
+from operations_engine.inventory import router as inventory_router
 
 app.include_router(orders_router)
 
