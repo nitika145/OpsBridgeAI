@@ -1,22 +1,23 @@
-
 """
 OpsBridge AI
 Industrial Operations Intelligence Backend
 
 Features:
-- Order, inventory and dispatch data ingestion
+- Order, inventory and dispatch ingestion
 - Operational exception detection
 - Evidence-based incident investigation
 - TF-IDF RAG runbook retrieval
-- Groq LLM integration
+- Optional Groq LLM integration
+- Automatic rule-based fallback
 - Read-only AI agent tools
 - Incident memory
+- Investigation caching
 - CSV, Excel and JSON uploads
 - Google Sheets integration
-- Operations Engine order management
+- Operations Engine routers
 - FastAPI REST API
 
-Run locally:
+Run:
 uvicorn main:app --reload
 """
 
@@ -24,6 +25,8 @@ import os
 import json
 import uuid
 import sqlite3
+import hashlib
+
 from io import BytesIO
 from pathlib import Path
 from datetime import datetime, timezone
@@ -39,6 +42,7 @@ from fastapi import (
     File,
     Form
 )
+
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -46,12 +50,12 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 
-# ---------------------------------------------------------
+# =========================================================
 # 1. CONFIGURATION
-# ---------------------------------------------------------
+# =========================================================
 
 APP_NAME = "OpsBridge AI"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -63,7 +67,11 @@ DB_PATH = os.getenv(
 MAX_UPLOAD_SIZE = 15 * 1024 * 1024
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-AI_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+
+AI_MODEL = os.getenv(
+    "GROQ_MODEL",
+    "openai/gpt-oss-20b"
+)
 
 GOOGLE_SPREADSHEET_ID = os.getenv(
     "GOOGLE_SPREADSHEET_ID", ""
@@ -74,19 +82,27 @@ GOOGLE_SERVICE_ACCOUNT_JSON = os.getenv(
 ).strip()
 
 client = None
+groq_available = False
+groq_last_error = None
 
+# Import Groq only if an API key is configured.
 if GROQ_API_KEY:
     try:
         from groq import Groq
+
         client = Groq(api_key=GROQ_API_KEY)
-        print("Groq AI configured.")
+        groq_available = True
+
+        print("Groq client configured.")
+
     except Exception as exc:
-        print("Groq configuration failed:", str(exc))
+        groq_last_error = str(exc)
+        print("Groq unavailable:", groq_last_error)
 
 
-# ---------------------------------------------------------
+# =========================================================
 # 2. DATABASE
-# ---------------------------------------------------------
+# =========================================================
 
 def get_db():
     conn = sqlite3.connect(DB_PATH, timeout=30)
@@ -95,7 +111,9 @@ def get_db():
 
 
 def init_db():
+
     with get_db() as conn:
+
         conn.execute("""
             CREATE TABLE IF NOT EXISTS uploaded_datasets (
                 dataset_id TEXT PRIMARY KEY,
@@ -106,13 +124,22 @@ def init_db():
             )
         """)
 
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS investigation_cache (
+                cache_key TEXT PRIMARY KEY,
+                exception_id TEXT NOT NULL,
+                result_json TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+
 
 init_db()
 
 
-# ---------------------------------------------------------
+# =========================================================
 # 3. OPERATIONAL SAMPLE DATA
-# ---------------------------------------------------------
+# =========================================================
 
 orders = pd.DataFrame([
     {"order_id": "ORD-1001", "quantity": 100},
@@ -140,9 +167,9 @@ dispatch = pd.DataFrame([
 ])
 
 
-# ---------------------------------------------------------
+# =========================================================
 # 4. EXCEPTION DETECTION ENGINE
-# ---------------------------------------------------------
+# =========================================================
 
 def detect_exceptions(orders_df, inventory_df, dispatch_df):
 
@@ -159,6 +186,7 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
     }
 
     for name, frame in datasets.items():
+
         missing = required[name] - set(frame.columns)
 
         if missing:
@@ -170,6 +198,7 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
     counter = 1
 
     def add(order_id, kind, severity, details):
+
         nonlocal counter
 
         exceptions.append({
@@ -182,6 +211,7 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
 
         counter += 1
 
+    # Detect multiple dispatch records.
     duplicate_rows = dispatch_df[
         dispatch_df.duplicated(
             subset=["order_id"],
@@ -190,11 +220,14 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
     ]
 
     for oid in duplicate_rows["order_id"].astype(str).unique():
+
         add(
             oid,
             "DUPLICATE_DISPATCH",
             "HIGH",
-            "Multiple dispatch rows found for this order."
+            "Multiple dispatch rows found for this order. "
+            "These may be duplicate transactions or legitimate "
+            "multiple shipments."
         )
 
     dispatch_totals = dispatch_df.groupby(
@@ -213,6 +246,7 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
         sent = float(dispatch_totals.get(oid, 0))
 
         if stock.empty:
+
             add(
                 oid,
                 "MISSING_INVENTORY",
@@ -221,6 +255,7 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
             )
 
         elif float(stock["available_quantity"].sum()) < ordered:
+
             add(
                 oid,
                 "INSUFFICIENT_INVENTORY",
@@ -229,6 +264,7 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
             )
 
         if sent < ordered:
+
             add(
                 oid,
                 "QUANTITY_MISMATCH",
@@ -238,6 +274,7 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
             )
 
         elif sent > ordered:
+
             add(
                 oid,
                 "OVER_DISPATCH",
@@ -255,6 +292,7 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
     ]
 
     for oid in unknown["order_id"].astype(str).unique():
+
         add(
             oid,
             "UNKNOWN_ORDER",
@@ -265,9 +303,9 @@ def detect_exceptions(orders_df, inventory_df, dispatch_df):
     return pd.DataFrame(exceptions)
 
 
-# ---------------------------------------------------------
-# 5. INCIDENT INVESTIGATION ENGINE
-# ---------------------------------------------------------
+# =========================================================
+# 5. INVESTIGATION ENGINE
+# =========================================================
 
 def investigate_exception(
     exception,
@@ -313,32 +351,38 @@ def investigate_exception(
     ]
 
     guidance = {
+
         "DUPLICATE_DISPATCH": (
             "Repeated dispatch records may be duplicate transactions "
             "or multiple legitimate shipments.",
             "Compare transaction IDs and timestamps. "
             "Reconcile physical shipment records."
         ),
+
         "QUANTITY_MISMATCH": (
             "Partial shipment or missing dispatch transaction "
             "may explain the difference.",
             "Check pending and failed dispatch transactions."
         ),
+
         "OVER_DISPATCH": (
             "Recorded dispatch total exceeds the order quantity.",
             "Verify shipment documents and investigate "
             "duplicate or unauthorized dispatch records."
         ),
+
         "UNKNOWN_ORDER": (
             "Dispatch references an order absent from the dataset.",
             "Verify the order ID and check synchronization "
             "or archival status."
         ),
+
         "MISSING_INVENTORY": (
             "No inventory record was found for this order.",
             "Check inventory ingestion and retrieve the "
             "corresponding stock record."
         ),
+
         "INSUFFICIENT_INVENTORY": (
             "Available inventory is below the ordered quantity.",
             "Verify stock balances and allocation."
@@ -388,11 +432,12 @@ def build_investigation_reports(
     return detected, reports
 
 
-# ---------------------------------------------------------
+# =========================================================
 # 6. RAG KNOWLEDGE BASE
-# ---------------------------------------------------------
+# =========================================================
 
 knowledge_base = [
+
     {
         "id": "KB001",
         "topic": "Duplicate Dispatch",
@@ -403,6 +448,7 @@ knowledge_base = [
             "and retain audit logs."
         )
     },
+
     {
         "id": "KB002",
         "topic": "Quantity Mismatch",
@@ -412,6 +458,7 @@ knowledge_base = [
             "dispatch transactions and inventory adjustments."
         )
     },
+
     {
         "id": "KB003",
         "topic": "Over Dispatch",
@@ -421,6 +468,7 @@ knowledge_base = [
             "dispatches. Check inventory movement and approval logs."
         )
     },
+
     {
         "id": "KB004",
         "topic": "Unknown Order",
@@ -429,6 +477,7 @@ knowledge_base = [
             "API ingestion failures, deleted or archived orders."
         )
     },
+
     {
         "id": "KB005",
         "topic": "Inventory Data Quality",
@@ -459,29 +508,155 @@ def retrieve_knowledge(query, top_k=3):
 
     indices = np.argsort(scores)[::-1][:top_k]
 
-    return [
-        {
+    retrieved = []
+
+    for i in indices:
+
+        if scores[i] <= 0:
+            continue
+
+        retrieved.append({
             "id": knowledge_base[i]["id"],
             "topic": knowledge_base[i]["topic"],
             "content": knowledge_base[i]["content"],
             "similarity": round(float(scores[i]), 3)
-        }
-        for i in indices
-    ]
+        })
+
+    return retrieved
 
 
 def get_runbook_details(runbook_id):
 
     for item in knowledge_base:
+
         if item["id"] == runbook_id:
             return item
 
     return {"error": "Runbook not found"}
 
 
-# ---------------------------------------------------------
-# 7. GROQ AI INVESTIGATION
-# ---------------------------------------------------------
+# =========================================================
+# 7. RULE-BASED AI FALLBACK
+# =========================================================
+
+def rule_based_investigation(report, retrieved=None):
+
+    retrieved = retrieved or []
+
+    return {
+        "incident_summary": report["explanation"],
+
+        "evidence_analysis": "\n".join(
+            report["evidence"]
+        ),
+
+        "likely_root_cause": (
+            "Not confirmed. "
+            + " ".join(report["possible_causes"])
+        ),
+
+        "recommended_actions": report["recommended_actions"],
+
+        "risk_level": report["severity"],
+
+        "referenced_runbooks": [
+            item["id"] for item in retrieved
+        ],
+
+        "requires_human_approval": True,
+
+        "analysis_mode": "rule_based_fallback"
+    }
+
+
+# =========================================================
+# 8. GROQ AI INVESTIGATION WITH FALLBACK
+# =========================================================
+
+def groq_investigate(report, retrieved):
+
+    global groq_available
+    global groq_last_error
+
+    if not client or not groq_available:
+
+        return rule_based_investigation(
+            report,
+            retrieved
+        )
+
+    prompt = {
+        "incident": report,
+        "retrieved_runbooks": retrieved,
+
+        "instructions": (
+            "You are OpsBridge AI, an industrial operations "
+            "investigation agent. Use only supplied evidence. "
+            "Separate confirmed facts from hypotheses. "
+            "Do not invent facts. Do not claim a root cause "
+            "is confirmed without evidence. Do not execute "
+            "actions or modify records. Return JSON with keys: "
+            "incident_summary, evidence_analysis, "
+            "likely_root_cause, recommended_actions, "
+            "risk_level, referenced_runbooks, "
+            "requires_human_approval."
+        )
+    }
+
+    try:
+
+        response = client.chat.completions.create(
+            model=AI_MODEL,
+            temperature=0.2,
+            response_format={"type": "json_object"},
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "You are an evidence-based industrial "
+                        "operations investigator."
+                    )
+                },
+                {
+                    "role": "user",
+                    "content": json.dumps(prompt, default=str)
+                }
+            ],
+            timeout=30
+        )
+
+        result = json.loads(
+            response.choices[0].message.content
+        )
+
+        result["analysis_mode"] = "groq_rag"
+        result["requires_human_approval"] = True
+
+        groq_available = True
+        groq_last_error = None
+
+        return result
+
+    except Exception as exc:
+
+        groq_last_error = str(exc)
+
+        # A rate limit, exhausted quota, timeout or other
+        # provider error must not break the application.
+        print("Groq investigation unavailable:", groq_last_error)
+
+        if "429" in str(exc) or "rate_limit" in str(exc).lower():
+            groq_available = False
+
+        fallback = rule_based_investigation(
+            report,
+            retrieved
+        )
+
+        fallback["provider_error"] = groq_last_error
+
+        return fallback
+
 
 def rag_ai_investigate(report):
 
@@ -493,69 +668,16 @@ def rag_ai_investigate(report):
 
     retrieved = retrieve_knowledge(query, top_k=2)
 
-    if not client:
-
-        return {
-            "incident_summary": report["explanation"],
-            "evidence_analysis": "\n".join(report["evidence"]),
-            "likely_root_cause": (
-                "Not confirmed. "
-                + " ".join(report["possible_causes"])
-            ),
-            "recommended_actions": report["recommended_actions"],
-            "risk_level": report["severity"],
-            "referenced_runbooks": [
-                item["id"] for item in retrieved
-            ],
-            "requires_human_approval": True,
-            "analysis_mode": "rule_based_fallback"
-        }
-
-    prompt = {
-        "incident": report,
-        "retrieved_runbooks": retrieved,
-        "instructions": (
-            "Use only supplied evidence. Separate facts from "
-            "hypotheses. Do not invent facts or claim root cause "
-            "is confirmed without evidence. Do not execute actions. "
-            "Return JSON with keys: incident_summary, "
-            "evidence_analysis, likely_root_cause, "
-            "recommended_actions, risk_level, "
-            "referenced_runbooks, requires_human_approval."
-        )
-    }
-
-    response = client.chat.completions.create(
-        model=AI_MODEL,
-        temperature=0.2,
-        response_format={"type": "json_object"},
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "You are an evidence-based industrial "
-                    "operations investigator."
-                )
-            },
-            {
-                "role": "user",
-                "content": json.dumps(prompt, default=str)
-            }
-        ]
+    # Routine analysis does not call Groq.
+    return rule_based_investigation(
+        report,
+        retrieved
     )
 
-    result = json.loads(
-        response.choices[0].message.content
-    )
 
-    result["analysis_mode"] = "groq_rag"
-
-    return result
-
-
-# ---------------------------------------------------------
-# 8. INCIDENT MEMORY
-# ---------------------------------------------------------
+# =========================================================
+# 9. INCIDENT MEMORY
+# =========================================================
 
 incident_memory = {}
 
@@ -571,17 +693,26 @@ def build_incident_memory(reports):
         ai = report["ai_analysis"]
 
         incident_memory[report["exception_id"]] = {
+
             "order_id": report["order_id"],
+
             "exception_type": report["exception_type"],
+
             "severity": ai.get(
                 "risk_level",
                 report["severity"]
             ),
-            "summary": ai.get("incident_summary", ""),
+
+            "summary": ai.get(
+                "incident_summary",
+                ""
+            ),
+
             "root_cause": ai.get(
                 "likely_root_cause",
                 "Not established"
             ),
+
             "recommendations": ai.get(
                 "recommended_actions",
                 []
@@ -601,9 +732,9 @@ def search_incident_memory(order_id):
     ]
 
 
-# ---------------------------------------------------------
-# 9. AI AGENT TOOLS
-# ---------------------------------------------------------
+# =========================================================
+# 10. READ-ONLY AI AGENT TOOLS
+# =========================================================
 
 def get_order_details(order_id):
 
@@ -611,7 +742,9 @@ def get_order_details(order_id):
         orders["order_id"].astype(str) == str(order_id)
     ]
 
-    return json.loads(rows.to_json(orient="records"))
+    return json.loads(
+        rows.to_json(orient="records")
+    )
 
 
 def get_inventory_status(order_id):
@@ -620,7 +753,9 @@ def get_inventory_status(order_id):
         inventory["order_id"].astype(str) == str(order_id)
     ]
 
-    return json.loads(rows.to_json(orient="records"))
+    return json.loads(
+        rows.to_json(orient="records")
+    )
 
 
 def get_dispatch_history(order_id):
@@ -629,14 +764,18 @@ def get_dispatch_history(order_id):
         dispatch["order_id"].astype(str) == str(order_id)
     ]
 
-    return json.loads(rows.to_json(orient="records"))
+    return json.loads(
+        rows.to_json(orient="records")
+    )
 
 
 def search_runbooks(query):
+
     return retrieve_knowledge(query, top_k=3)
 
 
 agent_tools = [
+
     {
         "type": "function",
         "function": {
@@ -651,6 +790,7 @@ agent_tools = [
             }
         }
     },
+
     {
         "type": "function",
         "function": {
@@ -665,6 +805,7 @@ agent_tools = [
             }
         }
     },
+
     {
         "type": "function",
         "function": {
@@ -679,6 +820,7 @@ agent_tools = [
             }
         }
     },
+
     {
         "type": "function",
         "function": {
@@ -693,6 +835,7 @@ agent_tools = [
             }
         }
     },
+
     {
         "type": "function",
         "function": {
@@ -709,6 +852,7 @@ agent_tools = [
     }
 ]
 
+
 tool_functions = {
     "get_order_details": get_order_details,
     "get_inventory_status": get_inventory_status,
@@ -720,14 +864,28 @@ tool_functions = {
 
 def opsbridge_agent(question):
 
-    if not client:
-        return json.dumps({
+    global groq_available
+    global groq_last_error
+
+    # Always provide a useful answer without Groq.
+    if not client or not groq_available:
+
+        retrieved = search_runbooks(question)
+
+        return {
             "question": question,
-            "runbooks": search_runbooks(question),
+            "answer": (
+                "Groq is currently unavailable. "
+                "OpsBridge used its local RAG and "
+                "incident memory capabilities."
+            ),
+            "runbooks": retrieved,
             "incident_memory": list(
                 incident_memory.values()
-            )[-10:]
-        }, indent=2)
+            )[-10:],
+            "analysis_mode": "rule_based_fallback",
+            "provider_error": groq_last_error
+        }
 
     messages = [
         {
@@ -738,7 +896,8 @@ def opsbridge_agent(question):
                 "Use read-only tools to retrieve operational "
                 "evidence. Never invent facts. Separate facts "
                 "from hypotheses. Never modify records. "
-                "State when evidence is insufficient."
+                "State when evidence is insufficient. "
+                "Never execute operational actions."
             )
         },
         {
@@ -747,56 +906,95 @@ def opsbridge_agent(question):
         }
     ]
 
-    for step in range(6):
+    try:
 
-        response = client.chat.completions.create(
-            model=AI_MODEL,
-            messages=messages,
-            tools=agent_tools,
-            tool_choice="auto",
-            temperature=0.2
-        )
+        for step in range(6):
 
-        assistant_message = response.choices[0].message
+            response = client.chat.completions.create(
+                model=AI_MODEL,
+                messages=messages,
+                tools=agent_tools,
+                tool_choice="auto",
+                temperature=0.2,
+                timeout=30
+            )
 
-        messages.append(assistant_message)
+            assistant_message = response.choices[0].message
 
-        if not assistant_message.tool_calls:
-            return assistant_message.content or "No response returned."
-
-        for call in assistant_message.tool_calls:
-
-            name = call.function.name
-
-            try:
-                args = json.loads(
-                    call.function.arguments or "{}"
+            messages.append(
+                assistant_message.model_dump(
+                    exclude_none=True
                 )
+            )
 
-                if name not in tool_functions:
-                    raise ValueError("Tool is not allowed.")
+            if not assistant_message.tool_calls:
 
-                tool_result = tool_functions[name](**args)
+                return {
+                    "answer": assistant_message.content or "",
+                    "analysis_mode": "groq_agent",
+                    "requires_human_approval": True
+                }
 
-            except Exception as exc:
-                tool_result = {"error": str(exc)}
+            for call in assistant_message.tool_calls:
 
-            messages.append({
-                "role": "tool",
-                "tool_call_id": call.id,
-                "name": name,
-                "content": json.dumps(
-                    tool_result,
-                    default=str
-                )
-            })
+                name = call.function.name
 
-    return "Agent stopped after reaching its tool-call limit."
+                try:
+
+                    args = json.loads(
+                        call.function.arguments or "{}"
+                    )
+
+                    if name not in tool_functions:
+                        raise ValueError("Tool is not allowed.")
+
+                    tool_result = tool_functions[name](**args)
+
+                except Exception as exc:
+
+                    tool_result = {
+                        "error": str(exc)
+                    }
+
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": call.id,
+                    "name": name,
+                    "content": json.dumps(
+                        tool_result,
+                        default=str
+                    )
+                })
+
+        return {
+            "answer": "Agent reached its tool-call limit.",
+            "analysis_mode": "groq_agent"
+        }
+
+    except Exception as exc:
+
+        groq_last_error = str(exc)
+
+        if "429" in str(exc) or "rate_limit" in str(exc).lower():
+            groq_available = False
+
+        return {
+            "answer": (
+                "Groq is unavailable. Local RAG and "
+                "incident memory are still available."
+            ),
+            "runbooks": search_runbooks(question),
+            "incident_memory": list(
+                incident_memory.values()
+            )[-10:],
+            "analysis_mode": "rule_based_fallback",
+            "provider_error": groq_last_error
+        }
 
 
-# ---------------------------------------------------------
-# 10. DATASET UPLOAD AND VALIDATION
-# ---------------------------------------------------------
+# =========================================================
+# 11. DATASET UPLOAD AND VALIDATION
+# =========================================================
 
 REQUIRED = {
     "orders": {"order_id", "quantity"},
@@ -850,9 +1048,12 @@ def read_dataset_file(filename, content):
 
     if extension == "json":
 
-        data = json.loads(content.decode("utf-8-sig"))
+        data = json.loads(
+            content.decode("utf-8-sig")
+        )
 
         if isinstance(data, dict):
+
             data = data.get(
                 "records",
                 data.get("data", data)
@@ -876,6 +1077,7 @@ def read_dataset_file(filename, content):
 def save_uploaded_dataset(dataset_type, filename, content):
 
     if dataset_type not in REQUIRED:
+
         raise ValueError(
             "dataset_type must be orders, inventory or dispatch."
         )
@@ -887,6 +1089,7 @@ def save_uploaded_dataset(dataset_type, filename, content):
     missing = REQUIRED[dataset_type] - set(frame.columns)
 
     if missing:
+
         raise ValueError(
             f"Missing columns: {sorted(missing)}. "
             f"Found: {list(frame.columns)}"
@@ -927,9 +1130,13 @@ def save_uploaded_dataset(dataset_type, filename, content):
     )
 
     dataset_id = str(uuid.uuid4())
-    uploaded_at = datetime.now(timezone.utc).isoformat()
+
+    uploaded_at = datetime.now(
+        timezone.utc
+    ).isoformat()
 
     with get_db() as conn:
+
         conn.execute(
             """
             INSERT INTO uploaded_datasets
@@ -973,6 +1180,7 @@ def load_latest_uploaded_frames():
             ).fetchone()
 
             if row:
+
                 frames[dataset_type] = pd.DataFrame(
                     json.loads(row[0])
                 )
@@ -980,9 +1188,9 @@ def load_latest_uploaded_frames():
     return frames
 
 
-# ---------------------------------------------------------
-# 11. ANALYZE UPLOADED DATA
-# ---------------------------------------------------------
+# =========================================================
+# 12. ANALYZE UPLOADED DATA
+# =========================================================
 
 results = pd.DataFrame()
 rag_investigation_reports = []
@@ -998,6 +1206,7 @@ def analyze_uploaded_data():
     missing = set(REQUIRED) - set(frames)
 
     if missing:
+
         raise ValueError(
             "Upload all three datasets first. Missing: "
             + ", ".join(sorted(missing))
@@ -1015,30 +1224,21 @@ def analyze_uploaded_data():
 
     rag_investigation_reports = []
 
+    # Important: no Groq calls during routine analysis.
+    # Local rules and RAG produce the initial reports.
+
     for report in reports:
 
-        try:
-            ai = rag_ai_investigate(report)
-
-        except Exception as exc:
-
-            ai = {
-                "incident_summary": "AI analysis unavailable.",
-                "evidence_analysis": "\n".join(report["evidence"]),
-                "likely_root_cause": "Not established",
-                "recommended_actions": report["recommended_actions"],
-                "risk_level": report["severity"],
-                "referenced_runbooks": [],
-                "requires_human_approval": True,
-                "error": str(exc)
-            }
+        ai = rag_ai_investigate(report)
 
         rag_investigation_reports.append({
             **report,
             "ai_analysis": ai
         })
 
-    build_incident_memory(rag_investigation_reports)
+    build_incident_memory(
+        rag_investigation_reports
+    )
 
     return {
         "orders_checked": len(orders),
@@ -1049,9 +1249,9 @@ def analyze_uploaded_data():
     }
 
 
-# ---------------------------------------------------------
-# 12. INITIAL SAMPLE INVESTIGATION
-# ---------------------------------------------------------
+# =========================================================
+# 13. INITIAL SAMPLE INVESTIGATION
+# =========================================================
 
 results, initial_reports = build_investigation_reports(
     orders,
@@ -1063,33 +1263,270 @@ rag_investigation_reports = []
 
 for report in initial_reports:
 
-    try:
-        ai = rag_ai_investigate(report)
-
-    except Exception as exc:
-
-        ai = {
-            "incident_summary": "AI analysis unavailable.",
-            "evidence_analysis": "\n".join(report["evidence"]),
-            "likely_root_cause": "Not established",
-            "recommended_actions": report["recommended_actions"],
-            "risk_level": report["severity"],
-            "referenced_runbooks": [],
-            "requires_human_approval": True,
-            "error": str(exc)
-        }
+    ai = rag_ai_investigate(report)
 
     rag_investigation_reports.append({
         **report,
         "ai_analysis": ai
     })
 
-build_incident_memory(rag_investigation_reports)
+build_incident_memory(
+    rag_investigation_reports
+)
 
 
-# ---------------------------------------------------------
-# 13. FASTAPI APPLICATION
-# ---------------------------------------------------------
+# =========================================================
+# 14. AGENT-LED INCIDENT INVESTIGATION
+# =========================================================
+
+def get_cached_investigation(cache_key):
+
+    with get_db() as conn:
+
+        row = conn.execute(
+            """
+            SELECT result_json
+            FROM investigation_cache
+            WHERE cache_key = ?
+            """,
+            (cache_key,)
+        ).fetchone()
+
+    if row:
+        return json.loads(row[0])
+
+    return None
+
+
+def save_cached_investigation(
+    cache_key,
+    exception_id,
+    result
+):
+
+    with get_db() as conn:
+
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO investigation_cache
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                cache_key,
+                exception_id,
+                json.dumps(result, default=str),
+                datetime.now(timezone.utc).isoformat()
+            )
+        )
+
+
+def investigate_incident_agent(exception_id):
+
+    report = next(
+        (
+            item for item in rag_investigation_reports
+            if item["exception_id"] == exception_id
+        ),
+        None
+    )
+
+    if report is None:
+
+        raise ValueError(
+            f"Incident {exception_id} was not found. "
+            "Run dataset analysis first if you uploaded new data."
+        )
+
+    # Cache key changes when source evidence changes.
+    cache_source = json.dumps(
+        {
+            "report": report,
+            "orders": get_order_details(report["order_id"]),
+            "inventory": get_inventory_status(report["order_id"]),
+            "dispatch": get_dispatch_history(report["order_id"])
+        },
+        sort_keys=True,
+        default=str
+    )
+
+    cache_key = hashlib.sha256(
+        cache_source.encode("utf-8")
+    ).hexdigest()
+
+    cached = get_cached_investigation(cache_key)
+
+    if cached:
+
+        cached["cache_status"] = "HIT"
+
+        return cached
+
+    oid = report["order_id"]
+
+    execution_log = []
+
+    # Tool 1: order evidence.
+    order_data = get_order_details(oid)
+
+    execution_log.append({
+        "tool": "get_order_details",
+        "status": "completed",
+        "records_found": len(order_data)
+    })
+
+    # Tool 2: inventory evidence.
+    inventory_data = get_inventory_status(oid)
+
+    execution_log.append({
+        "tool": "get_inventory_status",
+        "status": "completed",
+        "records_found": len(inventory_data)
+    })
+
+    # Tool 3: dispatch evidence.
+    dispatch_data = get_dispatch_history(oid)
+
+    execution_log.append({
+        "tool": "get_dispatch_history",
+        "status": "completed",
+        "records_found": len(dispatch_data)
+    })
+
+    ordered = sum(
+        float(row["quantity"])
+        for row in order_data
+    )
+
+    available = sum(
+        float(row["available_quantity"])
+        for row in inventory_data
+    )
+
+    dispatched = sum(
+        float(row["dispatched_quantity"])
+        for row in dispatch_data
+    )
+
+    pending = max(
+        ordered - dispatched,
+        0
+    )
+
+    excess = max(
+        dispatched - ordered,
+        0
+    )
+
+    shortage = max(
+        ordered - available,
+        0
+    )
+
+    fulfilment = (
+        round((dispatched / ordered) * 100, 2)
+        if ordered > 0 else 0
+    )
+
+    metrics = {
+        "ordered_quantity": ordered,
+        "available_quantity": available,
+        "dispatched_quantity": dispatched,
+        "pending_quantity": pending,
+        "inventory_shortage": shortage,
+        "excess_dispatch_quantity": excess,
+        "fulfilment_percentage": fulfilment,
+        "dispatch_record_count": len(dispatch_data),
+        "multiple_dispatch_records": len(dispatch_data) > 1
+    }
+
+    query = (
+        report["exception_type"]
+        + " "
+        + report["explanation"]
+    )
+
+    retrieved = retrieve_knowledge(
+        query,
+        top_k=3
+    )
+
+    execution_log.append({
+        "tool": "search_runbooks",
+        "status": "completed",
+        "records_found": len(retrieved)
+    })
+
+    # Groq is called only for this explicit investigation.
+    ai_result = groq_investigate(
+        report,
+        retrieved
+    )
+
+    execution_log.append({
+        "tool": "groq_llm",
+        "status": (
+            "completed"
+            if ai_result.get("analysis_mode") == "groq_rag"
+            else "fallback_used"
+        )
+    })
+
+    evidence = {
+        "order_records": order_data,
+        "inventory_records": inventory_data,
+        "dispatch_records": dispatch_data,
+        "detector_details": report["explanation"]
+    }
+
+    result = {
+        "status": "investigation_complete",
+
+        "incident": {
+            "exception_id": exception_id,
+            "order_id": oid,
+            "type": report["exception_type"],
+            "severity": report["severity"],
+            "details": report["explanation"]
+        },
+
+        "analysis_mode": ai_result.get(
+            "analysis_mode",
+            "rule_based_fallback"
+        ),
+
+        "metrics": metrics,
+
+        "evidence": evidence,
+
+        "referenced_runbooks": retrieved,
+
+        "ai_investigation": ai_result,
+
+        "execution_log": execution_log,
+
+        "requires_human_approval": True,
+
+        "execution_policy": "READ_ONLY",
+
+        "cache_status": "MISS",
+
+        "investigated_at": datetime.now(
+            timezone.utc
+        ).isoformat()
+    }
+
+    save_cached_investigation(
+        cache_key,
+        exception_id,
+        result
+    )
+
+    return result
+
+
+# =========================================================
+# 15. FASTAPI APPLICATION
+# =========================================================
 
 app = FastAPI(
     title=APP_NAME,
@@ -1098,9 +1535,9 @@ app = FastAPI(
 )
 
 
-# ---------------------------------------------------------
-# 13A. OPERATIONS ENGINE - ORDER MANAGEMENT
-# ---------------------------------------------------------
+# =========================================================
+# 15A. OPERATIONS ENGINE ROUTERS
+# =========================================================
 
 from operations_engine.orders import router as orders_router
 from operations_engine.inventory import router as inventory_router
@@ -1110,11 +1547,15 @@ app.include_router(orders_router)
 app.include_router(inventory_router)
 app.include_router(routing_router)
 
-# ---------------------------------------------------------
-# 13B. CORS
-# ---------------------------------------------------------
 
-frontend_origin = os.getenv("FRONTEND_ORIGIN", "*")
+# =========================================================
+# 15B. CORS
+# =========================================================
+
+frontend_origin = os.getenv(
+    "FRONTEND_ORIGIN",
+    "*"
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -1125,17 +1566,17 @@ app.add_middleware(
 )
 
 
-# ---------------------------------------------------------
-# 13C. REQUEST MODELS
-# ---------------------------------------------------------
+# =========================================================
+# 15C. REQUEST MODELS
+# =========================================================
 
 class ChatRequest(BaseModel):
     question: str
 
 
-# ---------------------------------------------------------
-# 14. CORE API ROUTES
-# ---------------------------------------------------------
+# =========================================================
+# 16. CORE API ROUTES
+# =========================================================
 
 @app.get("/")
 def home():
@@ -1143,7 +1584,8 @@ def home():
     return {
         "application": APP_NAME,
         "version": APP_VERSION,
-        "status": "running"
+        "status": "running",
+        "agent": "available"
     }
 
 
@@ -1154,14 +1596,33 @@ def health():
         "status": "healthy",
         "application": APP_NAME,
         "version": APP_VERSION,
-        "groq": "connected" if client else "not_configured",
+
+        "groq": (
+            "connected"
+            if groq_available
+            else "unavailable_or_not_configured"
+        ),
+
+        "groq_model": AI_MODEL,
+
+        "groq_last_error": groq_last_error,
+
         "rag": "available",
+
+        "agent": "available",
+
+        "investigation_cache": "available",
+
         "google_sheets": (
             "configured"
-            if GOOGLE_SPREADSHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON
+            if GOOGLE_SPREADSHEET_ID
+            and GOOGLE_SERVICE_ACCOUNT_JSON
             else "not_configured"
         ),
-        "incident_count": len(rag_investigation_reports)
+
+        "incident_count": len(
+            rag_investigation_reports
+        )
     }
 
 
@@ -1196,20 +1657,52 @@ def get_memory(order_id: str):
 def chat(request: ChatRequest):
 
     try:
+
         return {
-            "answer": opsbridge_agent(request.question)
+            "answer": opsbridge_agent(
+                request.question
+            )
         }
 
     except Exception as exc:
+
         raise HTTPException(
             status_code=500,
             detail=str(exc)
         )
 
 
-# ---------------------------------------------------------
-# 15. DATASET API ROUTES
-# ---------------------------------------------------------
+# =========================================================
+# 17. AGENT INVESTIGATION API
+# =========================================================
+
+@app.post("/agent/investigate/{exception_id}")
+def investigate_incident(exception_id: str):
+
+    try:
+
+        return investigate_incident_agent(
+            exception_id
+        )
+
+    except ValueError as exc:
+
+        raise HTTPException(
+            status_code=404,
+            detail=str(exc)
+        )
+
+    except Exception as exc:
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"Agent investigation failed: {str(exc)}"
+        )
+
+
+# =========================================================
+# 18. DATASET API ROUTES
+# =========================================================
 
 @app.post("/datasets/upload")
 async def upload_dataset(
@@ -1217,17 +1710,22 @@ async def upload_dataset(
     file: UploadFile = File(...)
 ):
 
-    content = await file.read(MAX_UPLOAD_SIZE + 1)
+    content = await file.read(
+        MAX_UPLOAD_SIZE + 1
+    )
 
     if len(content) > MAX_UPLOAD_SIZE:
+
         raise HTTPException(
             status_code=413,
             detail="File exceeds 15 MB limit."
         )
 
     try:
+
         return {
             "status": "uploaded",
+
             **save_uploaded_dataset(
                 dataset_type,
                 file.filename or "upload",
@@ -1236,6 +1734,7 @@ async def upload_dataset(
         }
 
     except Exception as exc:
+
         raise HTTPException(
             status_code=400,
             detail=str(exc)
@@ -1257,6 +1756,7 @@ def list_datasets():
 
     return {
         "total": len(rows),
+
         "datasets": [
             {
                 "dataset_id": row[0],
@@ -1273,26 +1773,32 @@ def list_datasets():
 def analyze_datasets():
 
     try:
+
         return {
             "status": "analysis_complete",
             **analyze_uploaded_data()
         }
 
     except Exception as exc:
+
         raise HTTPException(
             status_code=400,
             detail=str(exc)
         )
 
 
-# ---------------------------------------------------------
-# 16. GOOGLE SHEETS INTEGRATION
-# ---------------------------------------------------------
+# =========================================================
+# 19. GOOGLE SHEETS INTEGRATION
+# =========================================================
 
 @app.post("/datasets/google-sheets/sync")
 def sync_google_sheets():
 
-    if not GOOGLE_SPREADSHEET_ID or not GOOGLE_SERVICE_ACCOUNT_JSON:
+    if (
+        not GOOGLE_SPREADSHEET_ID
+        or not GOOGLE_SERVICE_ACCOUNT_JSON
+    ):
+
         raise HTTPException(
             status_code=500,
             detail="Google Sheets environment variables are missing."
@@ -1322,11 +1828,14 @@ def sync_google_sheets():
 
         for tab_name, dataset_type in tabs.items():
 
-            worksheet = spreadsheet.worksheet(tab_name)
+            worksheet = spreadsheet.worksheet(
+                tab_name
+            )
 
             records = worksheet.get_all_records()
 
             if not records:
+
                 raise ValueError(
                     f"Google Sheet tab '{tab_name}' is empty."
                 )
@@ -1362,15 +1871,16 @@ def sync_google_sheets():
         raise
 
     except Exception as exc:
+
         raise HTTPException(
             status_code=500,
             detail=f"Google Sheets sync failed: {str(exc)}"
         )
 
 
-# ---------------------------------------------------------
-# 17. APPLICATION STARTUP
-# ---------------------------------------------------------
+# =========================================================
+# 20. APPLICATION STARTUP
+# =========================================================
 
 @app.on_event("startup")
 def startup_event():
@@ -1380,14 +1890,25 @@ def startup_event():
     print("------------------------------------")
     print("OpsBridge AI API started")
     print("Version:", APP_VERSION)
-    print("Groq:", "Connected" if client else "Not configured")
+
+    print(
+        "Groq:",
+        "Connected" if groq_available else "Fallback mode"
+    )
+
+    print("RAG: Available")
+    print("Incident Agent: Available")
+    print("Investigation Cache: Available")
+
     print(
         "Google Sheets:",
         "Configured"
-        if GOOGLE_SPREADSHEET_ID and GOOGLE_SERVICE_ACCOUNT_JSON
+        if GOOGLE_SPREADSHEET_ID
+        and GOOGLE_SERVICE_ACCOUNT_JSON
         else "Not configured"
     )
-    print("RAG: Available")
-    print("Operations Engine: Orders router loaded")
+
+    print("Operations Engine: Routers loaded")
     print("Database:", DB_PATH)
+
     print("------------------------------------")
