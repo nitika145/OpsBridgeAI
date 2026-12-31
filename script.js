@@ -32,28 +32,25 @@ function renderIncidentDetails(incidentId) {
     setText("detailType", incident.type.replaceAll("_", " "));
     setText("detailRisk", incident.risk);
     setText("detailSummary", incident.summary);
-    setText("detailCause", incident.cause);
-    setText("detailRunbook", incident.runbook);
+   setText("detailCause", incident.cause || "Not available");
+setText("detailRunbook", incident.runbook || "Not available");
 
-    const evidence = document.getElementById("detailEvidence");
-    const actions = document.getElementById("detailActions");
+const evidence = document.getElementById("detailEvidence");
+const actions = document.getElementById("detailActions");
 
-    if (evidence) {
-        evidence.innerHTML = incident.evidence.length
-            ? incident.evidence.map(item =>
-                `<li>${escapeHTML(item)}</li>`
-            ).join("")
-            : "<li>No evidence available.</li>";
-    }
+if (evidence) {
+    const items = Array.isArray(incident.evidence) ? incident.evidence : [];
+    evidence.innerHTML = items.length
+        ? items.map(item => `<li>${escapeHTML(item)}</li>`).join("")
+        : "<li>No evidence available.</li>";
+}
 
-    if (actions) {
-        actions.innerHTML = incident.actions.length
-            ? incident.actions.map(item =>
-                `<li>${escapeHTML(item)}</li>`
-            ).join("")
-            : "<li>No recommended actions available.</li>";
-    }
-
+if (actions) {
+    const items = Array.isArray(incident.actions) ? incident.actions : [];
+    actions.innerHTML = items.length
+        ? items.map(item => `<li>${escapeHTML(item)}</li>`).join("")
+        : "<li>No recommended actions available.</li>";
+}
     const modal = document.getElementById("incidentModal");
 
     if (modal) {
