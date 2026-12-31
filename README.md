@@ -3,6 +3,7 @@
 
 **Detect. Investigate. Decide. Resolve. Verify.**
 
+
 OpsBridge AI is an AI-powered operations intelligence platform designed to monitor business operations, detect operational exceptions, investigate incidents using evidence and knowledge retrieval, and recommend intelligent resolutions.
 
 The platform combines Python, FastAPI, database-driven workflows, Google Sheets integration, Retrieval-Augmented Generation (RAG), and LLM-powered investigation to demonstrate how AI can enhance real-world operational support and fulfilment processes.
