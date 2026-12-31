@@ -274,146 +274,452 @@
 
             <section class="page" id="page-data">
 
-                <div class="section-intro">
-                    <div>
-                        <h2>Data Management</h2>
-                        <p class="muted">
-                            Upload operational datasets and run AI-powered analysis.
-                        </p>
-                    </div>
+                
+<section class="page" id="page-data">
+
+    <div class="section-intro">
+        <div>
+            <h2>Data Ingestion & Management</h2>
+            <p class="muted">
+                Import, inspect and validate operational data before running
+                intelligence and exception analysis.
+            </p>
+        </div>
+        <span class="backend-badge">DATA OPERATIONS</span>
+    </div>
+
+    <!-- DATASET OVERVIEW -->
+
+    <div class="metric-grid">
+
+        <div class="metric-card">
+            <div class="metric-top">
+                <span>Required datasets</span>
+                <span class="metric-symbol blue">▤</span>
+            </div>
+            <div class="metric-value">3</div>
+            <div class="metric-foot">Orders, Inventory, Dispatch</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-top">
+                <span>Accepted formats</span>
+                <span class="metric-symbol purple">▧</span>
+            </div>
+            <div class="metric-value">4</div>
+            <div class="metric-foot">CSV, XLSX, XLS, JSON</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-top">
+                <span>Maximum file size</span>
+                <span class="metric-symbol orange">⇧</span>
+            </div>
+            <div class="metric-value">15 MB</div>
+            <div class="metric-foot">Per uploaded file</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-top">
+                <span>Import workflow</span>
+                <span class="metric-symbol blue">◷</span>
+            </div>
+            <div class="metric-value">4 steps</div>
+            <div class="metric-foot">Select · Preview · Validate · Import</div>
+        </div>
+
+    </div>
+
+    <!-- FILE INGESTION -->
+
+    <div class="panel">
+
+        <div class="panel-header">
+            <div>
+                <h3>Operational Dataset Ingestion</h3>
+                <p class="muted">
+                    Select your operational files and inspect their contents
+                    before importing them into OpsBridge AI.
+                </p>
+            </div>
+            <span class="backend-badge">15 MB LIMIT</span>
+        </div>
+
+        <div class="upload-grid">
+
+            <!-- ORDERS -->
+
+            <div class="upload-card" id="ordersUploadCard">
+
+                <div class="metric-top">
+                    <span class="metric-symbol blue">▣</span>
+                    <span class="backend-badge">DATASET 01</span>
                 </div>
 
-                <div class="panel">
+                <h3>Orders</h3>
 
-                    <div class="panel-header">
-                        <div>
-                            <h3>Upload operational datasets</h3>
-                            <p class="muted">
-                                Supported formats: CSV, XLSX, XLS and JSON.
-                                Maximum file size: 15 MB.
-                            </p>
-                        </div>
-                    </div>
+                <p class="muted">
+                    Customer orders and requested quantities.
+                </p>
 
-                    <div class="upload-grid">
+                <div class="upload-dropzone">
+                    <span class="upload-icon">⇧</span>
+                    <strong>Select Orders File</strong>
+                    <p class="muted">CSV, Excel or JSON</p>
 
-                        <div class="upload-card">
-                            <h3>01. Orders</h3>
-                            <p class="muted">Order ID and ordered quantity</p>
-                            <input type="file" id="ordersFile" accept=".csv,.xlsx,.xls,.json">
-                            <button class="primary-button" id="uploadOrders" type="button">
-                                Upload Orders
-                            </button>
-                            <p id="ordersStatus" class="upload-status">Not uploaded</p>
-                        </div>
-
-                        <div class="upload-card">
-                            <h3>02. Inventory</h3>
-                            <p class="muted">Order ID and available quantity</p>
-                            <input type="file" id="inventoryFile" accept=".csv,.xlsx,.xls,.json">
-                            <button class="primary-button" id="uploadInventory" type="button">
-                                Upload Inventory
-                            </button>
-                            <p id="inventoryStatus" class="upload-status">Not uploaded</p>
-                        </div>
-
-                        <div class="upload-card">
-                            <h3>03. Dispatch</h3>
-                            <p class="muted">Order ID and dispatched quantity</p>
-                            <input type="file" id="dispatchFile" accept=".csv,.xlsx,.xls,.json">
-                            <button class="primary-button" id="uploadDispatch" type="button">
-                                Upload Dispatch
-                            </button>
-                            <p id="dispatchStatus" class="upload-status">Not uploaded</p>
-                        </div>
-
-                    </div>
-
-                    <div class="upload-analysis">
-
-                        <button class="primary-button" id="analyseUploadedData" type="button" disabled>
-                            Analyse Uploaded Data →
-                        </button>
-
-                        <p id="analysisStatus" class="muted">
-                            Upload all three datasets before analysis.
-                        </p>
-
-                    </div>
-
-                </div>
-
-                <!-- GOOGLE SHEETS: EXISTING DATASETS -->
-
-                <div class="panel">
-
-                    <div class="panel-header">
-                        <div>
-                            <h3>Google Sheets Integration</h3>
-                            <p class="muted">
-                                Import Orders, Inventory and Dispatch directly from Google Sheets.
-                            </p>
-                        </div>
-
-                        <span class="backend-badge">CONNECTED SOURCE</span>
-                    </div>
-
-                    <div class="upload-grid">
-
-                        <div class="upload-card">
-                            <h3>01. Orders</h3>
-                            <p class="muted">Google Sheets Orders tab</p>
-                            <p class="upload-status">order_id · quantity</p>
-                        </div>
-
-                        <div class="upload-card">
-                            <h3>02. Inventory</h3>
-                            <p class="muted">Google Sheets Inventory tab</p>
-                            <p class="upload-status">order_id · available_quantity</p>
-                        </div>
-
-                        <div class="upload-card">
-                            <h3>03. Dispatch</h3>
-                            <p class="muted">Google Sheets Dispatch tab</p>
-                            <p class="upload-status">order_id · dispatched_quantity</p>
-                        </div>
-
-                    </div>
-
-                    <div class="upload-analysis">
-
-                        <button class="primary-button" id="syncGoogleSheets" type="button">
-                            Sync Google Sheets →
-                        </button>
-
-                        <p id="googleSheetsStatus" class="muted" aria-live="polite">
-                            Ready to synchronise operational data.
-                        </p>
-
-                    </div>
+                    <input type="file"
+                           id="ordersFile"
+                           accept=".csv,.xlsx,.xls,.json">
 
                 </div>
 
-                <!-- DATA REQUIREMENTS -->
+                <p id="ordersStatus" class="upload-status" aria-live="polite">
+                    No file selected
+                </p>
 
-                <div class="panel">
+                <button class="primary-button"
+                        id="uploadOrders"
+                        type="button">
+                    Upload Orders
+                </button>
 
-                    <div class="panel-header">
-                        <div>
-                            <h3>Dataset requirements</h3>
-                            <p class="muted">Required column names for validation</p>
-                        </div>
-                    </div>
+                <div class="dataset-schema">
+                    <strong>Expected fields</strong>
+                    <code>order_id</code>
+                    <code>quantity</code>
+                </div>
 
-                    <ul>
-                        <li><strong>Orders:</strong> order_id, quantity</li>
-                        <li><strong>Inventory:</strong> order_id, available_quantity</li>
-                        <li><strong>Dispatch:</strong> order_id, dispatched_quantity</li>
-                    </ul>
+            </div>
+
+            <!-- INVENTORY -->
+
+            <div class="upload-card" id="inventoryUploadCard">
+
+                <div class="metric-top">
+                    <span class="metric-symbol purple">▤</span>
+                    <span class="backend-badge">DATASET 02</span>
+                </div>
+
+                <h3>Inventory</h3>
+
+                <p class="muted">
+                    Available stock associated with operational orders.
+                </p>
+
+                <div class="upload-dropzone">
+                    <span class="upload-icon">⇧</span>
+                    <strong>Select Inventory File</strong>
+                    <p class="muted">CSV, Excel or JSON</p>
+
+                    <input type="file"
+                           id="inventoryFile"
+                           accept=".csv,.xlsx,.xls,.json">
 
                 </div>
 
-            </section>
+                <p id="inventoryStatus" class="upload-status" aria-live="polite">
+                    No file selected
+                </p>
+
+                <button class="primary-button"
+                        id="uploadInventory"
+                        type="button">
+                    Upload Inventory
+                </button>
+
+                <div class="dataset-schema">
+                    <strong>Expected fields</strong>
+                    <code>order_id</code>
+                    <code>available_quantity</code>
+                </div>
+
+            </div>
+
+            <!-- DISPATCH -->
+
+            <div class="upload-card" id="dispatchUploadCard">
+
+                <div class="metric-top">
+                    <span class="metric-symbol orange">⇄</span>
+                    <span class="backend-badge">DATASET 03</span>
+                </div>
+
+                <h3>Dispatch</h3>
+
+                <p class="muted">
+                    Shipment records and dispatched quantities.
+                </p>
+
+                <div class="upload-dropzone">
+                    <span class="upload-icon">⇧</span>
+                    <strong>Select Dispatch File</strong>
+                    <p class="muted">CSV, Excel or JSON</p>
+
+                    <input type="file"
+                           id="dispatchFile"
+                           accept=".csv,.xlsx,.xls,.json">
+
+                </div>
+
+                <p id="dispatchStatus" class="upload-status" aria-live="polite">
+                    No file selected
+                </p>
+
+                <button class="primary-button"
+                        id="uploadDispatch"
+                        type="button">
+                    Upload Dispatch
+                </button>
+
+                <div class="dataset-schema">
+                    <strong>Expected fields</strong>
+                    <code>order_id</code>
+                    <code>dispatched_quantity</code>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- VALIDATION AND PREVIEW -->
+
+    <div class="panel">
+
+        <div class="panel-header">
+            <div>
+                <h3>Dataset Validation & Preview</h3>
+                <p class="muted">
+                    Review imported records and data-quality findings.
+                </p>
+            </div>
+            <span class="backend-badge">VALIDATION WORKSPACE</span>
+        </div>
+
+        <div id="datasetPreviewStatus" class="demo-notice">
+            <span>ⓘ</span>
+            Select and upload a dataset to begin reviewing its records.
+        </div>
+
+        <div id="datasetValidationSummary" class="metric-grid">
+
+            <div class="metric-card">
+                <div class="metric-top">
+                    <span>Total records</span>
+                </div>
+                <div class="metric-value" id="datasetTotalRecords">—</div>
+                <div class="metric-foot">Records inspected</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-top">
+                    <span>Valid records</span>
+                </div>
+                <div class="metric-value" id="datasetValidRecords">—</div>
+                <div class="metric-foot">Passed validation</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-top">
+                    <span>Invalid records</span>
+                </div>
+                <div class="metric-value" id="datasetInvalidRecords">—</div>
+                <div class="metric-foot">Require attention</div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-top">
+                    <span>Duplicate records</span>
+                </div>
+                <div class="metric-value" id="datasetDuplicateRecords">—</div>
+                <div class="metric-foot">Potential duplicates</div>
+            </div>
+
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>FIELD</th>
+                        <th>DETECTED COLUMN</th>
+                        <th>VALIDATION</th>
+                        <th>OBSERVATION</th>
+                    </tr>
+                </thead>
+
+                <tbody id="datasetValidationTable">
+                    <tr>
+                        <td colspan="4">
+                            Validation results will appear here after file inspection.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="panel-header">
+            <div>
+                <h3>Record Preview</h3>
+                <p class="muted">
+                    Actual records from the selected operational dataset.
+                </p>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead id="datasetPreviewHead">
+                    <tr>
+                        <th>PREVIEW</th>
+                    </tr>
+                </thead>
+                <tbody id="datasetPreviewBody">
+                    <tr>
+                        <td>
+                            No dataset preview available yet.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+
+    <!-- IMPORT AND ANALYSIS -->
+
+    <div class="panel">
+
+        <div class="panel-header">
+            <div>
+                <h3>Import & Operational Analysis</h3>
+                <p class="muted">
+                    Run operational analysis after all required datasets
+                    have been successfully imported.
+                </p>
+            </div>
+        </div>
+
+        <div id="importReadinessStatus" class="demo-notice">
+            <span>ⓘ</span>
+            Waiting for Orders, Inventory and Dispatch datasets.
+        </div>
+
+        <div class="upload-analysis">
+
+            <button class="primary-button"
+                    id="analyseUploadedData"
+                    type="button"
+                    disabled>
+                Analyse Uploaded Data →
+            </button>
+
+            <p id="analysisStatus"
+               class="muted"
+               aria-live="polite">
+                Upload all three datasets before analysis.
+            </p>
+
+        </div>
+
+    </div>
+
+    <!-- GOOGLE SHEETS -->
+
+    <div class="panel">
+
+        <div class="panel-header">
+            <div>
+                <h3>Google Sheets Integration</h3>
+                <p class="muted">
+                    Synchronise operational datasets from the configured
+                    Google Sheets source.
+                </p>
+            </div>
+
+            <span class="backend-badge">CONNECTED SOURCE</span>
+        </div>
+
+        <div class="upload-grid">
+
+            <div class="upload-card">
+                <h3>Orders</h3>
+                <p class="muted">Orders worksheet</p>
+                <div class="dataset-schema">
+                    <code>order_id</code>
+                    <code>quantity</code>
+                </div>
+            </div>
+
+            <div class="upload-card">
+                <h3>Inventory</h3>
+                <p class="muted">Inventory worksheet</p>
+                <div class="dataset-schema">
+                    <code>order_id</code>
+                    <code>available_quantity</code>
+                </div>
+            </div>
+
+            <div class="upload-card">
+                <h3>Dispatch</h3>
+                <p class="muted">Dispatch worksheet</p>
+                <div class="dataset-schema">
+                    <code>order_id</code>
+                    <code>dispatched_quantity</code>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="upload-analysis">
+
+            <button class="primary-button"
+                    id="syncGoogleSheets"
+                    type="button">
+                Synchronise Google Sheets →
+            </button>
+
+            <p id="googleSheetsStatus"
+               class="muted"
+               aria-live="polite">
+                Ready to synchronise operational data.
+            </p>
+
+        </div>
+
+    </div>
+
+    <!-- DATA GOVERNANCE -->
+
+    <div class="panel">
+
+        <div class="panel-header">
+            <div>
+                <h3>Data Requirements & Governance</h3>
+                <p class="muted">
+                    Expected data structure for operational processing.
+                </p>
+            </div>
+        </div>
+
+        <ul>
+            <li><strong>Orders:</strong> order_id, quantity</li>
+            <li><strong>Inventory:</strong> order_id, available_quantity</li>
+            <li><strong>Dispatch:</strong> order_id, dispatched_quantity</li>
+        </ul>
+
+        <div class="demo-notice">
+            <span>ⓘ</span>
+            Multiple dispatch records can represent legitimate partial
+            shipments. They should be evaluated against order quantities
+            rather than automatically rejected as duplicates.
+        </div>
+
+    </div>
+
+</section>
+
 
             <!-- =====================================
                  ORDERS MANAGEMENT
