@@ -1,359 +1,309 @@
 # OpsBridge AI
-### AI-Powered Industrial & E-Commerce Operations Intelligence Platform
+### Industrial Operations Intelligence & AI Agent Platform
 
-**Detect. Investigate. Decide. Resolve. Verify.**
+**Transforming industrial operational data into actionable intelligence through AI agents, evidence-based investigation and intelligent automation.**
 
-
-OpsBridge AI is an AI-powered operations intelligence platform designed to monitor business operations, detect operational exceptions, investigate incidents using evidence and knowledge retrieval, and recommend intelligent resolutions.
-
-The platform combines Python, FastAPI, database-driven workflows, Google Sheets integration, Retrieval-Augmented Generation (RAG), and LLM-powered investigation to demonstrate how AI can enhance real-world operational support and fulfilment processes.
-
-**Project Status:** Active Development  
-**Environment:** Cloud-deployed backend with web frontend  
-**Deployment Model:** Modular, API-first architecture
+[Live Application](https://nitika145.github.io/OpsBridgeAI/) | [GitHub Repository](https://github.com/nitika145/OpsBridgeAI) | [API Documentation](https://opsbridgeai.onrender.com/docs) | [Backend Health](https://opsbridgeai.onrender.com/health)
 
 ---
 
-## 1. Project Overview
+## Overview
 
-Modern e-commerce and industrial operations involve multiple interconnected systems:
+OpsBridge AI is an AI-powered Industrial Operations Intelligence platform designed to detect operational exceptions, investigate their causes and provide evidence-based recommendations.
 
-- Order management
-- Inventory management
-- Warehouse operations
-- Dispatch and fulfilment
-- Data integration
-- Incident monitoring
-- Customer communication
+The platform combines Python, FastAPI, Large Language Models (LLMs), Retrieval-Augmented Generation (RAG), operational data processing and read-only AI agent tools.
 
-Operational issues such as duplicate dispatches, insufficient inventory, quantity mismatches and missing records can affect fulfilment, customer experience and business performance.
+Unlike a conventional monitoring dashboard or chatbot, OpsBridge AI uses an AI Agent as its central investigation engine. The agent retrieves operational evidence, examines relevant records, searches runbooks and generates structured investigation results.
 
-OpsBridge AI aims to provide a unified intelligence layer that can identify these problems, investigate their causes and support controlled operational resolution.
+The system is designed with human approval boundaries to ensure that AI recommendations do not automatically trigger consequential operational changes.
+
+## Key Capabilities
+
+### 1. AI-Powered Operational Investigation
+
+- AI agent-driven incident investigation.
+- Multi-tool operational data retrieval.
+- Evidence-based root-cause analysis.
+- Structured investigation reports.
+- Recommended corrective actions.
+- Human approval requirements.
+- Read-only execution policy.
+
+### 2. Operational Exception Detection
+
+Detect operational issues across order, inventory and dispatch data.
+
+Supported exception scenarios include:
+
+- Duplicate dispatch records.
+- Order quantity mismatches.
+- Over-dispatch conditions.
+- Unknown order references.
+- Inventory data inconsistencies.
+
+### 3. Retrieval-Augmented Generation (RAG)
+
+The platform uses a knowledge base of operational runbooks to provide relevant investigation guidance.
+
+- TF-IDF-based document retrieval.
+- Similarity-based runbook matching.
+- Context-aware investigation.
+- Evidence-grounded recommendations.
+
+### 4. Industrial Operations Intelligence
+
+Analyze operational datasets to understand:
+
+- Order fulfilment.
+- Inventory availability.
+- Dispatch quantities.
+- Operational exceptions.
+- Potential shipment discrepancies.
+
+### 5. Intelligent Data Integration
+
+- CSV, Excel and JSON dataset uploads.
+- Google Sheets integration.
+- Python-based data processing.
+- FastAPI REST API endpoints.
+- SQLite-based uploaded dataset storage.
+
+### 6. Resilient AI Architecture
+
+The platform integrates Groq LLM services while supporting deterministic rule-based fallback.
+
+If the LLM service becomes unavailable or reaches its usage limit, the backend can continue producing rule-based investigation results.
+
+Investigation caching also helps avoid unnecessary repeated AI requests.
 
 ---
 
-## 2. Key Capabilities
-
-### AI-Powered Incident Investigation
-
-- Detect operational exceptions across order, inventory and dispatch datasets.
-- Investigate incidents using available operational evidence.
-- Retrieve relevant operational runbooks using TF-IDF-based retrieval.
-- Integrate Groq-hosted LLMs for AI-assisted investigation.
-- Generate possible causes and recommended corrective actions.
-- Maintain incident investigation memory.
-
-### Operational Data Integration
-
-- Upload CSV, Excel and JSON datasets.
-- Integrate Google Sheets as an operational data source.
-- Process Orders, Inventory and Dispatch records.
-- Validate incoming records and identify data-quality issues.
-- Maintain separate operational transaction data and imported datasets.
-
-### Multi-Warehouse Inventory Engine
-
-- Manage multiple warehouse records.
-- Maintain warehouse-specific product stock.
-- Track available and reserved quantities.
-- Add stock through API operations.
-- Maintain inventory movement history.
-- Synchronize warehouse and stock records from Google Sheets.
-
-### Intelligent Warehouse Routing
-
-The routing engine is being developed to support:
-
-- Cross-warehouse stock availability checks.
-- Warehouse fulfilment recommendations.
-- Simulated delivery SLA evaluation.
-- Split-fulfilment recommendations.
-- Alternative warehouse selection.
-
-Routing currently produces recommendations; automated stock allocation and dispatch execution are future capabilities.
-
----
-
-## 3. Architecture
+## System Architecture
 
 ```text
-                 DATA SOURCES
+             OPERATIONAL DATA SOURCES
                        |
           +------------+------------+
           |            |            |
-       CSV/Excel    Google Sheets   JSON
+        Orders      Inventory    Dispatch
           |            |            |
           +------------+------------+
                        |
-                       v
-              FASTAPI BACKEND
+                 DATA INGESTION
                        |
-          +------------+------------+
-          |            |            |
-     Data Engine   Operations    AI Engine
-          |         Engine          |
-          |            |            |
-          |      +-----+------+     |
-          |      |            |     |
-          |    Orders     Inventory |
-          |      |            |     |
-          |      +-----+------+     |
-          |            |            |
-          |       Routing Engine    |
-          |                         |
-          +------------+------------+
+                PYTHON / FASTAPI
                        |
-                       v
-             INCIDENT DETECTION
+             EXCEPTION DETECTION
                        |
-                       v
-              AI INVESTIGATION
+              AI AGENT ENGINE
                        |
-              +--------+--------+
-              |                 |
-           RAG Engine        Groq LLM
-              |                 |
-              +--------+--------+
+          +------------+-------------+
+          |            |             |
+       Read-only      RAG          Incident
+        Tools       Runbooks        Memory
+          |            |             |
+          +------------+-------------+
                        |
-                       v
-           OPERATIONAL INSIGHTS
+                GROQ LLM SERVICE
                        |
-                       v
-             WEB DASHBOARD / API
+             INVESTIGATION ENGINE
+                       |
+          +------------+-------------+
+          |            |             |
+        Evidence    Root Cause   Recommendations
+          |            |             |
+          +------------+-------------+
+                       |
+              HUMAN APPROVAL
+                       |
+               OPERATIONS DASHBOARD
 ```
 
----
+*Architecture represents the platform's current investigation flow and planned extension points.*
 
-## 4. Technology Stack
+## Technology Stack
 
 | Layer | Technologies |
 |---|---|
 | Backend | Python, FastAPI |
-| Frontend | HTML, CSS, JavaScript |
-| Database | SQLite |
+| AI Integration | Groq LLM API |
+| AI Agent | Tool-calling architecture |
+| RAG | TF-IDF, scikit-learn |
 | Data Processing | Pandas, NumPy |
-| AI / LLM | Groq API |
-| Retrieval | Scikit-learn, TF-IDF, Cosine Similarity |
-| Integration | REST APIs, Google Sheets API |
-| Deployment | Render |
-| Source Control | Git, GitHub |
+| Database | SQLite |
+| Data Integration | REST APIs, Google Sheets |
+| Frontend | HTML, CSS, JavaScript |
+| Deployment | Render, GitHub Pages |
+| API Documentation | Swagger / OpenAPI |
 
----
+## Example: AI Agent Investigation
 
-## 5. Operational Exception Detection
+**Scenario: Excessive dispatch quantity**
 
-The platform currently identifies several operational exception types:
+An order contains the following operational data:
 
-| Exception | Description |
-|---|---|
-| DUPLICATE_DISPATCH | Multiple dispatch records for an order |
-| QUANTITY_MISMATCH | Order and dispatch quantities differ |
-| OVER_DISPATCH | Dispatch exceeds ordered quantity |
-| UNKNOWN_ORDER | Dispatch references an unknown order |
-| MISSING_INVENTORY | Required inventory record is unavailable |
-| INSUFFICIENT_INVENTORY | Available stock cannot fulfil demand |
-
-Each detected incident can be investigated using operational evidence and relevant runbook information.
-
----
-
-## 6. Multi-Warehouse Fulfilment Example
-
-Consider a simulated customer order requiring 60 units of SKU-1001.
-
-| Warehouse | Available Stock |
+| Parameter | Value |
 |---|---:|
-| Chandigarh | 50 |
-| Gurugram | 30 |
-| Delhi | 25 |
+| Order ID | ORD-1002 |
+| Ordered quantity | 50 |
+| Available inventory | 50 |
+| Dispatch records | 2 |
+| Total dispatched | 100 |
+| Excess quantity | 50 |
 
-No individual warehouse can fulfil the complete order.
+The AI Agent:
 
-OpsBridge AI evaluates warehouse availability and delivery estimates to recommend a suitable fulfilment strategy.
+1. Retrieves the order details.
+2. Checks available inventory.
+3. Retrieves dispatch history.
+4. Identifies the quantity discrepancy.
+5. Searches relevant operational runbooks.
+6. Generates an investigation report.
+7. Recommends checking transaction IDs and timestamps.
+8. Requires human approval before consequential actions.
 
-Possible outcome:
+**Important:** Multiple dispatch records are not automatically treated as duplicate transactions. They may represent legitimate multiple shipments and require verification.
 
-- Allocate stock from multiple warehouses.
-- Check delivery SLA constraints.
-- Recommend split fulfilment.
-- Present allocation details for further operational execution.
+## API Endpoints
 
-This demonstrates the foundation of an intelligent distributed fulfilment system.
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Backend health and service status |
+| `GET /incidents` | Retrieve operational incidents |
+| `GET /runbooks` | Retrieve available runbooks |
+| `GET /memory/{order_id}` | Retrieve incident memory |
+| `POST /chat` | Interact with the operations agent |
+| `POST /agent/investigate/{exception_id}` | Investigate a specific incident |
+| `POST /datasets/upload` | Upload operational datasets |
+| `GET /datasets` | Retrieve dataset information |
+| `POST /datasets/analyze` | Analyze uploaded operational data |
+| `POST /datasets/google-sheets/sync` | Synchronize Google Sheets data |
 
----
+Additional Operations Engine endpoints are available through the API documentation.
 
-## 7. API Endpoints
+## Installation and Local Setup
 
-The following API groups are implemented or under development.
+### Prerequisites
 
-### Core APIs
+- Python 3.10+
+- Git
+- Groq API key (optional for LLM-powered investigation)
+- Google Sheets credentials (optional)
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/health` | Backend health |
-| GET | `/incidents` | Retrieve incidents |
-| GET | `/runbooks` | Retrieve operational runbooks |
-| POST | `/chat` | AI investigation |
-| GET | `/datasets` | List datasets |
-| POST | `/datasets/upload` | Upload operational data |
-| POST | `/datasets/analyze` | Analyse datasets |
-| POST | `/datasets/google-sheets/sync` | Sync existing operational datasets |
-
-### Orders Engine
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/operations/orders/` | Create an order |
-| GET | `/operations/orders/` | List orders |
-| GET | `/operations/orders/{order_id}` | Retrieve order |
-| GET | `/operations/orders/{order_id}/events` | View order history |
-| PATCH | `/operations/orders/{order_id}/status` | Update order status |
-| GET | `/operations/orders/analytics/summary` | Order analytics |
-
-### Inventory Engine
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| GET | `/operations/inventory/warehouses` | List warehouses |
-| GET | `/operations/inventory/stock` | View stock |
-| GET | `/operations/inventory/stock/{product_id}` | Product stock by warehouse |
-| POST | `/operations/inventory/stock/add` | Add stock |
-| POST | `/operations/inventory/stock/reserve` | Reserve stock |
-| GET | `/operations/inventory/movements` | Inventory movement history |
-
-### Intelligent Routing Engine
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| POST | `/operations/routing/recommend` | Recommend warehouse fulfilment |
-| GET | `/operations/routing/delivery-estimates` | View simulated delivery estimates |
-| POST | `/operations/routing/sync-google-sheets` | Synchronize warehouse data |
-
----
-
-## 8. Deployment
-
-**Live Application**
-
-- Frontend: https://nitika145.github.io/OpsBridgeAI/
-- Backend API: https://opsbridgeai.onrender.com
-- API Documentation: https://opsbridgeai.onrender.com/docs
-- Health Check: https://opsbridgeai.onrender.com/health
-
-The backend is deployed on Render and the frontend is hosted using GitHub Pages.
-
----
-
-## 9. Local Development
-
-### Clone the repository
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/nitika145/OpsBridgeAI.git
 cd OpsBridgeAI
 ```
 
-### Install dependencies
+### 2. Create a virtual environment
 
 ```bash
-pip install -r backend/requirements.txt
+python -m venv venv
 ```
 
-### Configure environment variables
+Windows:
 
-Configure the following variables in your deployment environment or local environment:
+```bash
+venv\Scripts\activate
+```
+
+### 3. Install dependencies
+
+Install the packages specified in `requirements.txt`.
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure environment variables
+
+Create a `.env` file in the backend project directory.
 
 ```env
 GROQ_API_KEY=your_groq_api_key
-GROQ_MODEL=openai/gpt-oss-20b
-
-GOOGLE_SPREADSHEET_ID=your_spreadsheet_id
-GOOGLE_SERVICE_ACCOUNT_JSON=your_service_account_json
+AI_MODEL=openai/gpt-oss-20b
 ```
 
-Never commit API keys or service account credentials to GitHub.
+Configure Google Sheets credentials and other environment variables according to your deployment configuration if using that integration.
 
-### Run the backend
+Never commit API keys or service credentials to GitHub.
+
+### 5. Run the backend
 
 ```bash
-cd backend
 uvicorn main:app --reload
 ```
 
-Open:
+### 6. Open API documentation
 
 ```text
 http://127.0.0.1:8000/docs
 ```
 
+## Design Principles
+
+OpsBridge AI follows these engineering principles:
+
+- **Evidence first:** Investigation results should be supported by operational records.
+- **Agent-centric architecture:** The AI Agent coordinates investigation and information retrieval.
+- **Human oversight:** Consequential operational actions require human approval.
+- **Resilience:** Rule-based fallback supports operation during LLM service interruptions.
+- **Modularity:** Data ingestion, detection, investigation and integrations are separated into components.
+- **Integration-ready:** Designed to connect with industrial and enterprise data sources.
+
+## Roadmap
+
+| Feature | Direction |
+|---|---|
+| AI Agent investigation | Implemented |
+| Operational exception detection | Implemented |
+| RAG runbook retrieval | Implemented |
+| Google Sheets integration | Implemented |
+| Dataset upload and analysis | Implemented |
+| Investigation memory | Enhancement: persistent storage |
+| Investigation history | Planned enhancement |
+| Enterprise dashboard | Ongoing enhancement |
+| MQTT and Node-RED integration | Planned |
+| Grafana integration | Planned |
+| Predictive operational analytics | Planned |
+| Role-based access control | Planned |
+| Automated testing and CI/CD | Planned |
+
+*Roadmap items are not claims of currently implemented functionality.*
+
+## Project Demonstration
+
+**Live application:**  
+https://nitika145.github.io/OpsBridgeAI/
+
+**Backend API:**  
+https://opsbridgeai.onrender.com/
+
+**Interactive API documentation:**  
+https://opsbridgeai.onrender.com/docs
+
+## About the Developer
+
+Developed by **Nitika Khurana**
+
+An Industrial IoT and Application Support professional with experience in application operations, production support, data integration, system monitoring and automation.
+
+This project demonstrates practical exploration and implementation of:
+
+- AI and LLM integration.
+- AI agent architecture and tool orchestration.
+- Python backend development.
+- Industrial operational data processing.
+- REST API integration.
+- Retrieval-Augmented Generation.
+- Intelligent automation and operational investigation.
+
+## License
+
+Add an appropriate open-source license before inviting external contributions or reuse. Until then, all rights are reserved by the repository owner.
+
 ---
 
-## 10. Repository Structure
-
-```text
-OpsBridgeAI/
-|
-├── backend/
-|   |
-|   ├── main.py
-|   ├── requirements.txt
-|   |
-|   └── operations_engine/
-|       ├── __init__.py
-|       ├── orders.py
-|       ├── inventory.py
-|       └── routing.py
-|
-├── index.html
-├── style.css
-├── script.js
-|
-└── README.md
-```
-
----
-
-## 11. Development Roadmap
-
-| Phase | Planned Capability | Status |
-|---|---|---|
-| 1 | Multi-warehouse inventory management | Implemented |
-| 2 | Intelligent warehouse routing and split recommendations | In development |
-| 3 | Stock allocation and order-splitting execution | Planned |
-| 4 | AI-powered autonomous resolution agent | Planned |
-| 5 | Substitute product recommendations | Planned |
-| 6 | WhatsApp customer communication | Planned |
-| 7 | Refund and compensation workflows | Planned |
-| 8 | Enterprise audit, monitoring and analytics | Planned |
-
-Future integrations will follow an adapter-based architecture to support external OMS, WMS, payment and logistics systems.
-
----
-
-## 12. Engineering Principles
-
-OpsBridge AI is being developed around practical enterprise software engineering principles:
-
-- Modular backend architecture.
-- API-first integration.
-- Evidence-based AI investigation.
-- Separation of AI reasoning from deterministic business rules.
-- Controlled execution of operational actions.
-- Inventory reservation and auditability.
-- Human approval for sensitive or irreversible actions.
-- Extensible integration architecture.
-- Secure configuration and credential management.
-
-The initial environment uses simulated warehouse and delivery data. Real ERP, warehouse, logistics, payment and WhatsApp integrations are future development goals.
-
----
-
-## 13. Project Objective
-
-The objective of OpsBridge AI is to demonstrate how AI, backend engineering, operational data integration and intelligent automation can work together to build practical enterprise operations software.
-
-Rather than functioning only as a monitoring dashboard, the long-term vision is to create an operations intelligence platform that can detect issues, understand their impact, recommend corrective actions and execute approved resolutions.
-
-**Built as an independent engineering portfolio project.**
-
-**GitHub:** https://github.com/nitika145/OpsBridgeAI
+**OpsBridge AI — From Operational Data to Intelligent Decisions.**
