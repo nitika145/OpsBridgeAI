@@ -1,654 +1,883 @@
 ```javascript
-// ==========================================
-// OPSBRIDGE AI — LIVE FRONTEND APPLICATION
-// Version 1.3.0
-// ==========================================
-
-const API_BASE_URL = "https://opsbridgeai.onrender.com";
-
-// ==========================================
-// DEMONSTRATION INCIDENTS
-// ==========================================
-
-const demoIncidents = [
-    {
-        id: "EXC-0001",
-        order: "ORD-1002",
-        type: "DUPLICATE_DISPATCH",
-        risk: "HIGH",
-        status: "Demo data",
-        summary: "Two dispatch records exist for the same order.",
-        evidence: [
-            "Ordered quantity: 50",
-            "Available inventory: 50",
-            "Total dispatched quantity: 100"
-        ],
-        cause: "Possible duplicate dispatch transactions or repeated records.",
-        actions: [
-            "Verify dispatch transaction IDs.",
-            "Check shipment documents and carrier records.",
-            "Reconcile inventory and dispatch records."
-        ],
-        runbook: "KB001"
-    },
-    {
-        id: "EXC-0002",
-        order: "ORD-1001",
-        type: "QUANTITY_MISMATCH",
-        risk: "HIGH",
-        status: "Demo data",
-        summary: "Dispatched quantity is lower than ordered quantity.",
-        evidence: [
-            "Ordered quantity: 100",
-            "Available inventory: 100",
-            "Total dispatched quantity: 80"
-        ],
-        cause: "Possible partial dispatch or missing dispatch records.",
-        actions: [
-            "Check pending shipment records.",
-            "Verify dispatch documents.",
-            "Reconcile the order quantity."
-        ],
-        runbook: "KB002"
-    },
-    {
-        id: "EXC-0003",
-        order: "ORD-1002",
-        type: "OVER_DISPATCH",
-        risk: "CRITICAL",
-        status: "Demo data",
-        summary: "Total dispatched quantity exceeds the ordered quantity.",
-        evidence: [
-            "Ordered quantity: 50",
-            "Available inventory: 50",
-            "Total dispatched quantity: 100"
-        ],
-        cause: "Possible duplicate dispatch or missing quantity validation.",
-        actions: [
-            "Verify physical shipment quantities.",
-            "Check dispatch transaction history.",
-            "Obtain human approval before any correction."
-        ],
-        runbook: "KB003"
-    },
-    {
-        id: "EXC-0004",
-        order: "ORD-1005",
-        type: "QUANTITY_MISMATCH",
-        risk: "HIGH",
-        status: "Demo data",
-        summary: "No dispatch quantity has been recorded for this order.",
-        evidence: [
-            "Ordered quantity: 60",
-            "Available inventory: 60",
-            "Total dispatched quantity: 0"
-        ],
-        cause: "Possible pending dispatch or missing transaction.",
-        actions: [
-            "Check order fulfilment status.",
-            "Verify dispatch system records.",
-            "Confirm whether the order is awaiting shipment."
-        ],
-        runbook: "KB002"
-    },
-    {
-        id: "EXC-0005",
-        order: "ORD-9999",
-        type: "UNKNOWN_ORDER",
-        risk: "CRITICAL",
-        status: "Demo data",
-        summary: "A dispatch record references an order that does not exist in the order registry.",
-        evidence: [
-            "Dispatch order ID: ORD-9999",
-            "Dispatched quantity: 20",
-            "Matching order record: Not found"
-        ],
-        cause: "Possible incorrect order reference or data synchronization issue.",
-        actions: [
-            "Verify the source transaction.",
-            "Check order registry synchronization.",
-            "Do not associate the dispatch with another order without verification."
-        ],
-        runbook: "KB004"
-    }
-];
-
-let incidents = [...demoIncidents];
-let usingLiveData = false;
-let selectedIncidentId = null;
-
-let liveOrders = [];
-let liveWarehouses = [];
-let liveStock = [];
-
-const uploadedDatasets = new Set();
-
-const runbooks = [
-    {
-        id: "KB001",
-        title: "Duplicate Dispatch",
-        description: "Investigate repeated dispatch transactions, transaction IDs and shipment records.",
-        tag: "Dispatch integrity"
-    },
-    {
-        id: "KB002",
-        title: "Quantity Mismatch",
-        description: "Compare ordered, available and dispatched quantities to identify missing or partial records.",
-        tag: "Data validation"
-    },
-    {
-        id: "KB003",
-        title: "Over Dispatch",
-        description: "Investigate dispatch quantities exceeding the approved order quantity.",
-        tag: "Operational risk"
-    },
-    {
-        id: "KB004",
-        title: "Unknown Order",
-        description: "Investigate dispatch references that cannot be matched to the order registry.",
-        tag: "Data integrity"
-    }
-];
-
-const pageNames = {
-    overview: "Overview",
-    data: "Data Management",
-    orders: "Orders Management",
-    inventory: "Inventory & Warehouses",
-    routing: "Smart Warehouse Routing",
-    incidents: "Incident Monitoring",
-    investigation: "AI Investigation",
-    knowledge: "Knowledge Base",
-    history: "Incident History"
-};
-
-// ==========================================
-// GENERAL HELPERS
-// ==========================================
-
-function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-    })[char]);
-}
-
-function setText(id, value) {
-    const element = document.getElementById(id);
-    if (element) element.textContent = value;
-}
-
-function setHTML(id, value) {
-    const element = document.getElementById(id);
-    if (element) element.innerHTML = value;
-}
-
-function formatDate(value) {
-    if (!value) return "—";
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-        return String(value);
+            .map(incidentRow)
+            .join("");
     }
 
-    return date.toLocaleString();
-}
-
-function displayValue(value, fallback = "—") {
-    if (value === null || value === undefined || value === "") {
-        return fallback;
-    }
-
-    return String(value);
-}
-
-function getFirstArray(payload, keys = []) {
-    if (Array.isArray(payload)) return payload;
-
-    if (!payload || typeof payload !== "object") return [];
-
-    for (const key of keys) {
-        if (Array.isArray(payload[key])) {
-            return payload[key];
-        }
-    }
-
-    if (payload.data && typeof payload.data === "object") {
-        for (const key of keys) {
-            if (Array.isArray(payload.data[key])) {
-                return payload.data[key];
-            }
-        }
-    }
-
-    return [];
-}
-
-function toDisplayList(value) {
-    if (value === null || value === undefined) return [];
-
-    if (Array.isArray(value)) {
-        return value.flatMap(item => toDisplayList(item));
-    }
-
-    if (typeof value === "object") {
-        const result = [];
-
-        if (Array.isArray(value.facts)) {
-            result.push(...value.facts.map(String));
-        }
-
-        if (Array.isArray(value.hypotheses)) {
-            result.push(
-                ...value.hypotheses.map(item => `Hypothesis: ${item}`)
-            );
-        }
-
-        if (result.length) return result;
-
-        if (value.id || value.topic) {
-            return [`${value.id || ""} ${value.topic || ""}`.trim()];
-        }
-
-        return [JSON.stringify(value)];
-    }
-
-    return [String(value)];
-}
-
-function normalizeRunbooks(referenced) {
-    if (!Array.isArray(referenced) || referenced.length === 0) {
-        return "See retrieved runbooks";
-    }
-
-    return referenced.map(book => {
-        if (typeof book === "string") return book;
-
-        if (book && typeof book === "object") {
-            return `${book.id || ""} ${book.topic || book.title || ""}`.trim();
-        }
-
-        return String(book);
-    }).filter(Boolean).join(", ");
-}
-
-// ==========================================
-// API REQUEST HELPER
-// ==========================================
-
-async function apiRequest(path, options = {}) {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-        ...options,
-        headers: {
-            "Accept": "application/json",
-            ...(options.body instanceof FormData
-                ? {}
-                : { "Content-Type": "application/json" }),
-            ...(options.headers || {})
-        }
-    });
-
-    const raw = await response.text();
-
-    let payload = {};
-
-    if (raw) {
-        try {
-            payload = JSON.parse(raw);
-        } catch {
-            payload = { detail: raw };
-        }
-    }
-
-    if (!response.ok) {
-        const detail = typeof payload.detail === "string"
-            ? payload.detail
-            : JSON.stringify(payload.detail || payload);
-
-        throw new Error(
-            `HTTP ${response.status}: ${detail || "Request failed"}`
-        );
-    }
-
-    return payload;
-}
-
-// ==========================================
-// INCIDENT NORMALIZATION
-// ==========================================
-
-function normalizeIncident(record) {
-    const ai = record.ai_analysis || {};
-
-    const risk = String(
-        ai.risk_level || record.severity || "MEDIUM"
-    ).toUpperCase();
-
-    const referenced = ai.referenced_runbooks || [];
-    const actions = ai.recommended_actions || record.recommended_actions || [];
-    const evidence = ai.evidence_analysis || record.evidence || [];
-
-    const possibleCauses = Array.isArray(record.possible_causes)
-        ? record.possible_causes
-        : [];
-
-    const runbookReferences = normalizeRunbooks(referenced);
-
-    return {
-        id: record.exception_id || record.id ||
-            `INC-${record.incident_number || "UNKNOWN"}`,
-
-        order: record.order_id || record.order || "Unknown order",
-
-        type: record.exception_type || record.type || "UNCLASSIFIED",
-
-        risk: ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(risk)
-            ? risk
-            : "MEDIUM",
-
-        status: ai.requires_human_approval
-            ? "Human Review Required"
-            : "AI Investigation Available",
-
-        summary: ai.incident_summary ||
-            record.explanation ||
-            record.summary ||
-            "No AI summary is available.",
-
-        evidence: toDisplayList(evidence),
-
-        cause: ai.likely_root_cause ||
-            possibleCauses.join("; ") ||
-            record.cause ||
-            "No possible cause recorded.",
-
-        actions: toDisplayList(actions),
-
-        runbook: runbookReferences !== "See retrieved runbooks"
-            ? runbookReferences
-            : (record.runbook || "See retrieved runbooks"),
-
-        aiAnalysis: ai
-    };
-}
-
-// ==========================================
-// BACKEND CONNECTION
-// ==========================================
-
-function setConnectionStatus(message, isOnline) {
-    const element = document.getElementById("connectionStatus");
-    const dot = document.getElementById("connectionDot");
-    const topStatus = document.getElementById("topConnectionStatus");
-    const topDot = document.getElementById("topConnectionDot");
-    const description = document.getElementById("connectionDescription");
-    const aiStatus = document.getElementById("aiBackendStatus");
-    const aiNotice = document.getElementById("aiNotice");
-
-    if (element) {
-        element.textContent = message;
-        element.classList.toggle("online", Boolean(isOnline));
-        element.classList.toggle("offline", !isOnline);
-    }
-
-    [dot, topDot].forEach(item => {
-        if (item) {
-            item.classList.toggle("online", Boolean(isOnline));
-            item.classList.toggle("offline", !isOnline);
-        }
-    });
-
-    if (topStatus) {
-        topStatus.textContent = isOnline ? "CONNECTED" : "OFFLINE";
-    }
-
-    if (description) {
-        description.textContent = isOnline
-            ? "Connected to the OpsBridge AI API."
-            : "Backend unavailable. Some screens may show cached or demonstration data.";
-    }
-
-    if (aiStatus) {
-        aiStatus.textContent = isOnline
-            ? "BACKEND CONNECTED"
-            : "BACKEND OFFLINE";
-    }
-
-    if (aiNotice) {
-        aiNotice.textContent = isOnline
-            ? "The backend is reachable. AI chat requests are available."
-            : "The backend is currently unavailable.";
-    }
-
-    const sourceNotice = document.getElementById("dataSourceNotice");
-
-    if (sourceNotice) {
-        sourceNotice.textContent = isOnline
-            ? "Live operational data loaded from the OpsBridge AI backend."
-            : "Backend unavailable. Displaying demonstration incident data.";
-    }
-
-    console.info(`[OpsBridge API] ${message}`);
-}
-
-async function loadRealIncidents() {
-    try {
-        const payload = await apiRequest("/incidents");
-
-        if (!Array.isArray(payload.incidents)) {
-            throw new Error(
-                "The /incidents response did not contain an incidents array."
-            );
-        }
-
-        incidents = payload.incidents.map(normalizeIncident);
-        usingLiveData = true;
-
-        setConnectionStatus(
-            `Connected · ${incidents.length} live incidents`,
-            true
-        );
-
-        refreshDashboard();
-
-    } catch (error) {
-        usingLiveData = false;
-        incidents = [...demoIncidents];
-
-        setConnectionStatus(
-            "Backend unavailable · showing demo incidents",
-            false
-        );
-
-        console.error("Could not load live incidents:", error);
-        refreshDashboard();
+    const source = document.getElementById("incidentDataSource");
+
+    if (source) {
+        source.textContent = usingLiveData
+            ? "Live backend data"
+            : "Demonstration data";
     }
 }
 
-// ==========================================
-// NAVIGATION
-// ==========================================
+function renderIncidentTable() {
+    const element = document.getElementById("incidentTable");
 
-function navigateTo(page) {
-    if (!pageNames[page]) return;
+    if (!element) return;
 
-    document.querySelectorAll(".page").forEach(section => {
-        section.classList.remove("active");
-    });
-
-    document.querySelectorAll(".nav-item").forEach(button => {
-        button.classList.toggle(
-            "active",
-            button.dataset.page === page
-        );
-    });
-
-    const target = document.getElementById(`page-${page}`);
-
-    if (target) {
-        target.classList.add("active");
-    }
-
-    const heading = document.getElementById("pageHeading");
-    const breadcrumb = document.getElementById("pageBreadcrumb");
-
-    if (heading) {
-        heading.textContent = page === "overview"
-            ? "Operations Overview"
-            : pageNames[page];
-    }
-
-    if (breadcrumb) {
-        breadcrumb.textContent = pageNames[page];
-    }
-
-    document.getElementById("sidebar")?.classList.remove("open");
-
-    window.scrollTo({
-        top: 0,
-        behavior: "smooth"
-    });
-
-    // Load the relevant operational data when a page is opened.
-    if (page === "orders") loadOrders();
-    if (page === "inventory") loadInventory();
+    element.innerHTML = incidents.map(incidentRow).join("");
 }
 
-document.querySelectorAll(".nav-item").forEach(button => {
-    button.addEventListener("click", () => {
-        navigateTo(button.dataset.page);
-    });
+function renderIncidentDetails(incidentId) {
+    const incident = incidents.find(item => item.id === incidentId);
+
+    if (!incident) return;
+
+    selectedIncidentId = incidentId;
+
+    setText("detailIncidentId", incident.id);
+    setText("detailOrderId", incident.order);
+    setText("detailType", incident.type.replaceAll("_", " "));
+    setText("detailRisk", incident.risk);
+    setText("detailSummary", incident.summary);
+    setText("detailCause", incident.cause);
+    setText("detailRunbook", incident.runbook);
+
+    const evidence = document.getElementById("detailEvidence");
+    const actions = document.getElementById("detailActions");
+
+    if (evidence) {
+        evidence.innerHTML = incident.evidence.length
+            ? incident.evidence.map(item =>
+                `<li>${escapeHTML(item)}</li>`
+            ).join("")
+            : "<li>No evidence available.</li>";
+    }
+
+    if (actions) {
+        actions.innerHTML = incident.actions.length
+            ? incident.actions.map(item =>
+                `<li>${escapeHTML(item)}</li>`
+            ).join("")
+            : "<li>No recommended actions available.</li>";
+    }
+
+    const modal = document.getElementById("incidentModal");
+
+    if (modal) {
+        modal.classList.add("open");
+    }
+}
+
+document.addEventListener("click", event => {
+    const detailButton = event.target.closest("[data-detail]");
+
+    if (detailButton) {
+        renderIncidentDetails(detailButton.dataset.detail);
+    }
+
+    if (
+        event.target.matches("[data-close-modal]") ||
+        event.target.classList.contains("modal-backdrop")
+    ) {
+        document.getElementById("incidentModal")
+            ?.classList.remove("open");
+    }
 });
 
-document.querySelectorAll("[data-navigate]").forEach(button => {
-    button.addEventListener("click", () => {
-        navigateTo(button.dataset.navigate);
-    });
-});
-
-document.getElementById("mobileMenu")
-    ?.addEventListener("click", () => {
-        document.getElementById("sidebar")?.classList.toggle("open");
-    });
-
 // ==========================================
-// METRICS AND CHARTS
+// DASHBOARD REFRESH
 // ==========================================
 
-function renderMetrics() {
-    setText("totalIncidents", incidents.length);
-
-    setText(
-        "criticalIncidents",
-        incidents.filter(i => i.risk === "CRITICAL").length
-    );
-
-    setText(
-        "highIncidents",
-        incidents.filter(i => i.risk === "HIGH").length
-    );
-
-    setText(
-        "affectedOrders",
-        new Set(incidents.map(i => i.order)).size
-    );
-
-    setText("navIncidentCount", incidents.length);
+function refreshDashboard() {
+    renderMetrics();
+    renderRiskChart();
+    renderCategories();
+    renderRecentIncidents();
+    renderIncidentTable();
+    renderKnowledgeBase();
+    renderIncidentHistory();
 }
 
-function renderRiskChart() {
-    const counts = {
-        CRITICAL: incidents.filter(i => i.risk === "CRITICAL").length,
-        HIGH: incidents.filter(i => i.risk === "HIGH").length,
-        MEDIUM: incidents.filter(i => i.risk === "MEDIUM").length,
-        LOW: incidents.filter(i => i.risk === "LOW").length
-    };
+// ==========================================
+// KNOWLEDGE BASE
+// ==========================================
 
-    const total = Math.max(incidents.length, 1);
-    const chart = document.getElementById("riskChart");
+function renderKnowledgeBase() {
+    const element = document.getElementById("knowledgeList");
 
-    if (!chart) return;
+    if (!element) return;
 
-    chart.innerHTML = Object.entries(counts).map(([risk, count]) => `
-        <div class="bar-row">
-            <span>${risk}</span>
-            <div class="bar-track">
-                <div class="bar-fill ${risk.toLowerCase()}-fill"
-                     style="width:${(count / total) * 100}%"></div>
+    element.innerHTML = runbooks.map(book => `
+        <div class="knowledge-card">
+            <div class="knowledge-icon">📘</div>
+            <div>
+                <strong>${escapeHTML(book.id)} · ${escapeHTML(book.title)}</strong>
+                <p>${escapeHTML(book.description)}</p>
+                <span class="knowledge-tag">${escapeHTML(book.tag)}</span>
             </div>
-            <strong>${count}</strong>
-        </div>
-    `).join("");
-}
-
-function renderCategories() {
-    const counts = {};
-
-    incidents.forEach(incident => {
-        counts[incident.type] = (counts[incident.type] || 0) + 1;
-    });
-
-    const categoryList = document.getElementById("categoryList");
-
-    if (!categoryList) return;
-
-    categoryList.innerHTML = Object.entries(counts).map(([type, count]) => `
-        <div class="category-row">
-            <span>${escapeHTML(type.replaceAll("_", " "))}</span>
-            <span class="category-count">${count}</span>
         </div>
     `).join("");
 }
 
 // ==========================================
-// INCIDENT TABLES
+// INCIDENT HISTORY
 // ==========================================
 
-function riskBadge(risk) {
-    const safeRisk = ["CRITICAL", "HIGH", "MEDIUM", "LOW"].includes(risk)
-        ? risk
-        : "MEDIUM";
+function renderIncidentHistory() {
+    const element = document.getElementById("historyTable");
 
-    return `
-        <span class="risk-pill risk-${safeRisk.toLowerCase()}">
-            ${safeRisk}
-        </span>
-    `;
-}
+    if (!element) return;
 
-function incidentRow(incident) {
-    return `
+    element.innerHTML = incidents.map(incident => `
         <tr>
-            <td>
-                <span class="id-text">${escapeHTML(incident.id)}</span>
-            </td>
-            <td>
-                <span class="order-text">${escapeHTML(incident.order)}</span>
-            </td>
+            <td>${escapeHTML(incident.id)}</td>
+            <td>${escapeHTML(incident.order)}</td>
             <td>${escapeHTML(incident.type.replaceAll("_", " "))}</td>
             <td>${riskBadge(incident.risk)}</td>
-            <td>
-                <span class="status-pill">${escapeHTML(incident.status)}</span>
-            </td>
-            <td>
-                <button class="row-action"
-                        data-detail="${escapeHTML(incident.id)}">
-                    View details →
-                </button>
-            </td>
+            <td>${escapeHTML(incident.status)}</td>
+            <td>${escapeHTML(incident.summary)}</td>
         </tr>
-    `;
+    `).join("");
 }
 
-function renderRecentIncidents() {
-    const element = document.getElementById("recentIncidents");
+// ==========================================
+// DATA MANAGEMENT
+// ==========================================
+
+function setUploadStatus(message, isError = false) {
+    const element = document.getElementById("uploadStatus");
+
+    if (!element) return;
+
+    element.textContent = message;
+    element.classList.toggle("error", isError);
+    element.classList.toggle("success", !isError);
+}
+
+async function uploadDataset() {
+    const typeElement = document.getElementById("datasetType");
+    const fileElement = document.getElementById("datasetFile");
+
+    const datasetType = typeElement?.value;
+    const file = fileElement?.files?.[0];
+
+    if (!datasetType || !file) {
+        setUploadStatus("Select a dataset type and choose a file.", true);
+        return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("dataset_type", datasetType);
+    formData.append("file", file);
+
+    setUploadStatus("Uploading dataset...");
+
+    try {
+        const result = await apiRequest("/datasets/upload", {
+            method: "POST",
+            body: formData
+        });
+
+        uploadedDatasets.add(datasetType);
+
+        setUploadStatus(
+            result.message || `${datasetType} dataset uploaded successfully.`
+        );
+
+        await loadDatasetStatus();
+
+    } catch (error) {
+        console.error("Dataset upload failed:", error);
+        setUploadStatus(error.message, true);
+    }
+}
+
+async function loadDatasetStatus() {
+    const element = document.getElementById("datasetStatus");
+
+    try {
+        const payload = await apiRequest("/datasets");
+        const datasets = getFirstArray(payload, [
+            "datasets",
+            "uploaded_datasets",
+            "items"
+        ]);
+
+        if (element) {
+            if (!datasets.length) {
+                element.innerHTML = `
+                    <p class="muted">No datasets uploaded yet.</p>
+                `;
+            } else {
+                element.innerHTML = datasets.map(dataset => `
+                    <div class="dataset-row">
+                        <span>${escapeHTML(dataset.dataset_type || dataset.type || "Dataset")}</span>
+                        <span>${escapeHTML(dataset.filename || dataset.file_name || "Uploaded")}</span>
+                        <span>${escapeHTML(dataset.status || "Available")}</span>
+                    </div>
+                `).join("");
+            }
+        }
+    } catch (error) {
+        console.error("Could not load dataset status:", error);
+
+        if (element) {
+            element.innerHTML = `
+                <p class="muted">Dataset status is currently unavailable.</p>
+            `;
+        }
+    }
+}
+
+async function analyzeUploadedData() {
+    const button = document.getElementById("analyzeDataButton");
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Analyzing...";
+    }
+
+    setUploadStatus("Analyzing uploaded operational data...");
+
+    try {
+        const result = await apiRequest("/datasets/analyze", {
+            method: "POST"
+        });
+
+        const count = result.incident_count ??
+            result.total_incidents ??
+            result.incidents?.length ??
+            0;
+
+        setUploadStatus(
+            result.message ||
+            `Analysis completed. ${count} incidents detected.`
+        );
+
+        await loadRealIncidents();
+
+    } catch (error) {
+        console.error("Dataset analysis failed:", error);
+        setUploadStatus(error.message, true);
+
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Analyze Data";
+        }
+    }
+}
+
+document.getElementById("uploadDatasetButton")
+    ?.addEventListener("click", uploadDataset);
+
+document.getElementById("analyzeDataButton")
+    ?.addEventListener("click", analyzeUploadedData);
+
+// ==========================================
+// GOOGLE SHEETS INTEGRATION
+// ==========================================
+
+async function syncGoogleSheets() {
+    const button = document.getElementById("syncSheetsButton");
+    const status = document.getElementById("sheetsSyncStatus");
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Syncing...";
+    }
+
+    if (status) {
+        status.textContent = "Connecting to Google Sheets...";
+    }
+
+    try {
+        const result = await apiRequest("/datasets/google-sheets/sync", {
+            method: "POST"
+        });
+
+        if (status) {
+            status.textContent = result.message ||
+                "Google Sheets sync completed.";
+        }
+
+        await loadDatasetStatus();
+        await loadRealIncidents();
+
+    } catch (error) {
+        console.error("Google Sheets sync failed:", error);
+
+        if (status) {
+            status.textContent = `Sync failed: ${error.message}`;
+        }
+
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Sync Google Sheets";
+        }
+    }
+}
+
+document.getElementById("syncSheetsButton")
+    ?.addEventListener("click", syncGoogleSheets);
+
+// ==========================================
+// AI INVESTIGATION CHAT
+// ==========================================
+
+function addChatMessage(role, message) {
+    const container = document.getElementById("chatMessages");
+
+    if (!container) return;
+
+    const messageElement = document.createElement("div");
+
+    messageElement.className = `chat-message ${role}`;
+
+    const content = document.createElement("div");
+
+    content.className = "chat-message-content";
+    content.textContent = message;
+
+    messageElement.appendChild(content);
+    container.appendChild(messageElement);
+
+    container.scrollTop = container.scrollHeight;
+}
+
+function formatAgentResponse(response) {
+    if (typeof response === "string") return response;
+
+    if (!response || typeof response !== "object") {
+        return "The AI agent returned an empty response.";
+    }
+
+    const answer = response.answer ||
+        response.response ||
+        response.message ||
+        response.reply;
+
+    if (answer) return String(answer);
+
+    const sections = [];
+
+    if (response.incident_summary) {
+        sections.push(`Incident summary:\n${response.incident_summary}`);
+    }
+
+    if (response.likely_root_cause) {
+        sections.push(`Likely root cause:\n${response.likely_root_cause}`);
+    }
+
+    if (response.evidence_analysis) {
+        sections.push(
+            `Evidence:\n${toDisplayList(response.evidence_analysis).join("\n")}`
+        );
+    }
+
+    if (response.recommended_actions) {
+        sections.push(
+            `Recommended actions:\n${toDisplayList(response.recommended_actions).join("\n")}`
+        );
+    }
+
+    if (response.referenced_runbooks) {
+        sections.push(
+            `Runbooks:\n${normalizeRunbooks(response.referenced_runbooks)}`
+        );
+    }
+
+    if (response.error) {
+        sections.push(`Information:\n${response.error}`);
+    }
+
+    return sections.length
+        ? sections.join("\n\n")
+        : JSON.stringify(response, null, 2);
+}
+
+async function sendChatMessage() {
+    const input = document.getElementById("chatInput");
+    const button = document.getElementById("sendChatButton");
+
+    const message = input?.value?.trim();
+
+    if (!message) return;
+
+    addChatMessage("user", message);
+
+    input.value = "";
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Thinking...";
+    }
+
+    addChatMessage("assistant", "Investigating operational evidence...");
+
+    const container = document.getElementById("chatMessages");
+    const pendingMessage = container?.lastElementChild;
+
+    try {
+        const result = await apiRequest("/chat", {
+            method: "POST",
+            body: JSON.stringify({
+                message
+            })
+        });
+
+        const answer = formatAgentResponse(result);
+
+        if (pendingMessage) {
+            pendingMessage.querySelector(".chat-message-content").textContent =
+                answer;
+        }
+
+    } catch (error) {
+        console.error("AI investigation request failed:", error);
+
+        if (pendingMessage) {
+            pendingMessage.querySelector(".chat-message-content").textContent =
+                `The AI investigation request failed: ${error.message}`;
+        }
+
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Send";
+        }
+    }
+}
+
+document.getElementById("sendChatButton")
+    ?.addEventListener("click", sendChatMessage);
+
+document.getElementById("chatInput")
+    ?.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            sendChatMessage();
+        }
+    });
+
+// ==========================================
+// ORDERS MANAGEMENT
+// ==========================================
+
+function renderOrdersTable(orders) {
+    const element = document.getElementById("ordersTable");
+
+    if (!element) return;
+
+    if (!orders.length) {
+        element.innerHTML = `
+            <tr>
+                <td colspan="6">No order records available.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    element.innerHTML = orders.map(order => `
+        <tr>
+            <td>${escapeHTML(displayValue(order.order_id || order.id))}</td>
+            <td>${escapeHTML(displayValue(order.customer || order.customer_name))}</td>
+            <td>${escapeHTML(displayValue(order.product || order.product_name))}</td>
+            <td>${escapeHTML(displayValue(order.quantity))}</td>
+            <td>${escapeHTML(displayValue(order.status))}</td>
+            <td>${escapeHTML(formatDate(order.created_at || order.order_date))}</td>
+        </tr>
+    `).join("");
+}
+
+async function loadOrders() {
+    const element = document.getElementById("ordersTable");
 
     if (element) {
-        element.innerHTML = incidents.slice(0, 5)
+        element.innerHTML = `
+            <tr><td colspan="6">Loading orders...</td></tr>
+        `;
+    }
+
+    try {
+        const payload = await apiRequest("/operations/orders");
+
+        liveOrders = getFirstArray(payload, [
+            "orders",
+            "items",
+            "data"
+        ]);
+
+        renderOrdersTable(liveOrders);
+
+    } catch (error) {
+        console.error("Could not load orders:", error);
+
+        if (element) {
+            element.innerHTML = `
+                <tr>
+                    <td colspan="6">Orders endpoint unavailable: ${escapeHTML(error.message)}</td>
+                </tr>
+            `;
+        }
+    }
+}
+
+### Part 2 of 3
+
+```javascript
+// ==========================================
+// INVENTORY AND WAREHOUSE MANAGEMENT
+// ==========================================
+
+function renderWarehouseTable(warehouses) {
+    const element = document.getElementById("warehouseTable");
+
+    if (!element) return;
+
+    if (!warehouses.length) {
+        element.innerHTML = `
+            <tr>
+                <td colspan="5">No warehouse records available.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    element.innerHTML = warehouses.map(warehouse => `
+        <tr>
+            <td>${escapeHTML(displayValue(warehouse.warehouse_id || warehouse.id))}</td>
+            <td>${escapeHTML(displayValue(warehouse.name || warehouse.warehouse_name))}</td>
+            <td>${escapeHTML(displayValue(warehouse.location))}</td>
+            <td>${escapeHTML(displayValue(warehouse.capacity))}</td>
+            <td>${escapeHTML(displayValue(warehouse.status))}</td>
+        </tr>
+    `).join("");
+}
+
+function renderStockTable(stock) {
+    const element = document.getElementById("stockTable");
+
+    if (!element) return;
+
+    if (!stock.length) {
+        element.innerHTML = `
+            <tr>
+                <td colspan="5">No inventory records available.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    element.innerHTML = stock.map(item => `
+        <tr>
+            <td>${escapeHTML(displayValue(item.product_id || item.sku))}</td>
+            <td>${escapeHTML(displayValue(item.product_name || item.name))}</td>
+            <td>${escapeHTML(displayValue(item.warehouse_id))}</td>
+            <td>${escapeHTML(displayValue(item.quantity || item.available_quantity))}</td>
+            <td>${escapeHTML(displayValue(item.status))}</td>
+        </tr>
+    `).join("");
+}
+
+async function loadInventory() {
+    const warehouseElement = document.getElementById("warehouseTable");
+    const stockElement = document.getElementById("stockTable");
+
+    if (warehouseElement) {
+        warehouseElement.innerHTML = `
+            <tr><td colspan="5">Loading warehouses...</td></tr>
+        `;
+    }
+
+    if (stockElement) {
+        stockElement.innerHTML = `
+            <tr><td colspan="5">Loading inventory...</td></tr>
+        `;
+    }
+
+    try {
+        const [warehousePayload, stockPayload] = await Promise.all([
+            apiRequest("/operations/inventory/warehouses"),
+            apiRequest("/operations/inventory/stock")
+        ]);
+
+        liveWarehouses = getFirstArray(warehousePayload, [
+            "warehouses",
+            "items",
+            "data"
+        ]);
+
+        liveStock = getFirstArray(stockPayload, [
+            "stock",
+            "inventory",
+            "items",
+            "data"
+        ]);
+
+        renderWarehouseTable(liveWarehouses);
+        renderStockTable(liveStock);
+
+    } catch (error) {
+        console.error("Could not load inventory:", error);
+
+        if (warehouseElement) {
+            warehouseElement.innerHTML = `
+                <tr>
+                    <td colspan="5">Warehouse data unavailable: ${escapeHTML(error.message)}</td>
+                </tr>
+            `;
+        }
+
+        if (stockElement) {
+            stockElement.innerHTML = `
+                <tr>
+                    <td colspan="5">Inventory data unavailable.</td>
+                </tr>
+            `;
+        }
+    }
+}
+
+// ==========================================
+// SMART WAREHOUSE ROUTING
+// ==========================================
+
+function setRoutingStatus(message, isError = false) {
+    const element = document.getElementById("routingStatus");
+
+    if (!element) return;
+
+    element.textContent = message;
+    element.classList.toggle("error", isError);
+    element.classList.toggle("success", !isError);
+}
+
+function renderRoutingRecommendations(recommendations) {
+    const element = document.getElementById("routingResults");
+
+    if (!element) return;
+
+    const items = getFirstArray(recommendations, [
+        "recommendations",
+        "routes",
+        "results",
+        "items"
+    ]);
+
+    if (!items.length) {
+        element.innerHTML = `
+            <p class="muted">No routing recommendations returned.</p>
+        `;
+        return;
+    }
+
+    element.innerHTML = items.map((item, index) => `
+        <div class="routing-card">
+            <div class="routing-card-header">
+                <strong>Recommendation ${index + 1}</strong>
+                <span class="status-pill">
+                    ${escapeHTML(displayValue(item.status, "Suggested"))}
+                </span>
+            </div>
+
+            <div class="routing-card-body">
+                <p>
+                    <strong>Warehouse:</strong>
+                    ${escapeHTML(displayValue(item.warehouse_name || item.warehouse_id))}
+                </p>
+
+                <p>
+                    <strong>Order:</strong>
+                    ${escapeHTML(displayValue(item.order_id))}
+                </p>
+
+                <p>
+                    <strong>Distance:</strong>
+                    ${escapeHTML(displayValue(item.distance))}
+                </p>
+
+                <p>
+                    <strong>Reason:</strong>
+                    ${escapeHTML(displayValue(item.reason || item.explanation))}
+                </p>
+            </div>
+        </div>
+    `).join("");
+}
+
+async function recommendWarehouseRoute() {
+    const orderInput = document.getElementById("routingOrderId");
+    const button = document.getElementById("recommendRouteButton");
+
+    const orderId = orderInput?.value?.trim();
+
+    if (!orderId) {
+        setRoutingStatus("Enter an order ID first.", true);
+        return;
+    }
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Analyzing...";
+    }
+
+    setRoutingStatus("Evaluating warehouse routing options...");
+
+    try {
+        const result = await apiRequest("/operations/routing/recommend", {
+            method: "POST",
+            body: JSON.stringify({
+                order_id: orderId
+            })
+        });
+
+        renderRoutingRecommendations(result);
+
+        setRoutingStatus(
+            result.message || "Routing recommendations generated."
+        );
+
+    } catch (error) {
+        console.error("Routing recommendation failed:", error);
+        setRoutingStatus(error.message, true);
+
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Recommend Route";
+        }
+    }
+}
+
+document.getElementById("recommendRouteButton")
+    ?.addEventListener("click", recommendWarehouseRoute);
+
+// ==========================================
+// WAREHOUSE GOOGLE SHEETS SYNC
+// ==========================================
+
+async function syncWarehouseSheets() {
+    const button = document.getElementById("syncWarehouseSheetsButton");
+    const status = document.getElementById("warehouseSyncStatus");
+
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Syncing...";
+    }
+
+    if (status) {
+        status.textContent = "Synchronizing warehouse information...";
+    }
+
+    try {
+        const result = await apiRequest(
+            "/operations/routing/sync-google-sheets",
+            {
+                method: "POST"
+            }
+        );
+
+        if (status) {
+            status.textContent = result.message ||
+                "Warehouse Google Sheets sync completed.";
+        }
+
+        await loadInventory();
+
+    } catch (error) {
+        console.error("Warehouse Google Sheets sync failed:", error);
+
+        if (status) {
+            status.textContent = `Sync failed: ${error.message}`;
+        }
+
+    } finally {
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Sync Warehouse Sheets";
+        }
+    }
+}
+
+document.getElementById("syncWarehouseSheetsButton")
+    ?.addEventListener("click", syncWarehouseSheets);
+
+// ==========================================
+// GLOBAL BUTTON AND SEARCH EVENTS
+// ==========================================
+
+document.getElementById("incidentSearch")
+    ?.addEventListener("input", event => {
+        const query = event.target.value.trim().toLowerCase();
+
+        const filtered = incidents.filter(incident => {
+            return [
+                incident.id,
+                incident.order,
+                incident.type,
+                incident.risk,
+                incident.summary
+            ].some(value =>
+                String(value || "").toLowerCase().includes(query)
+            );
+        });
+
+        const element = document.getElementById("incidentTable");
+
+        if (element) {
+            element.innerHTML = filtered.length
+                ? filtered.map(incidentRow).join("")
+                : `
+                    <tr>
+                        <td colspan="6">No matching incidents found.</td>
+                    </tr>
+                `;
+        }
+    });
+
+document.getElementById("refreshDashboardButton")
+    ?.addEventListener("click", async () => {
+        const button = document.getElementById("refreshDashboardButton");
+
+        if (button) {
+            button.disabled = true;
+            button.textContent = "Refreshing...";
+        }
+
+        await loadRealIncidents();
+
+        if (button) {
+            button.disabled = false;
+            button.textContent = "Refresh";
+        }
+    });
+
+// ==========================================
+// DASHBOARD INITIALIZATION
+// ==========================================
+
+async function initializeDashboard() {
+    console.info("Initializing OpsBridge AI dashboard...");
+
+    setConnectionStatus("Connecting to backend...", false);
+
+    refreshDashboard();
+
+    // Load incidents first to establish backend connectivity.
+    await loadRealIncidents();
+
+    // Load supporting data without blocking the dashboard.
+    loadDatasetStatus();
+
+    console.info("OpsBridge AI dashboard initialization completed.");
+}
+
+document.addEventListener("DOMContentLoaded", initializeDashboard);
+
+// Support pages where this script is loaded after DOMContentLoaded.
+if (document.readyState !== "loading") {
+    initializeDashboard();
+}
+
+// ==========================================
+// END OF OPSBRIDGE AI FRONTEND
+// ==========================================
             .map(incidentRow)
             .join("");
     }
@@ -1298,8 +1527,7 @@ function renderWarehouses(warehouses) {
     const table = document.getElementById("warehouseDashboardTable");
 
     if (!table) return;
-
-    if (!warehouses.length) {
+        if (!warehouses.length) {
         table.innerHTML = `
             <tr>
                 <td colspan="4">No warehouses found.</td>
@@ -1864,4 +2092,3 @@ async function initializeDashboard() {
 }
 
 initializeDashboard();
-```
