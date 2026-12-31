@@ -1773,3 +1773,75 @@ a:focus-visible {
         font-size: 27px;
     }
 }
+/* ==========================================
+   OPSBRIDGE AI — ENTERPRISE DATA UPLOAD
+========================================== */
+
+.upload-dropzone {
+    border: 2px dashed #64748b;
+    border-radius: 12px;
+    padding: 24px;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    background: rgba(148, 163, 184, 0.04);
+}
+
+.upload-dropzone:hover {
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.06);
+}
+
+.upload-dropzone.is-dragging {
+    border-color: #2563eb;
+    background: rgba(37, 99, 235, 0.12);
+    transform: scale(1.01);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.secondary-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px 16px;
+    border: 1px solid #64748b;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.secondary-button:hover {
+    border-color: #3b82f6;
+    color: #3b82f6;
+    background: rgba(59, 130, 246, 0.07);
+}
+
+.secondary-button:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 3px;
+}
+
+.secondary-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.upload-dropzone input[type="file"] {
+    max-width: 100%;
+    margin-top: 12px;
+}
+
+@media (max-width: 768px) {
+    .upload-dropzone {
+        padding: 16px;
+    }
+
+    .secondary-button {
+        width: 100%;
+    }
+}
