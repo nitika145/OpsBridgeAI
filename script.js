@@ -948,6 +948,121 @@ document.querySelectorAll("[data-question]").forEach(button => {
 // ==========================================
 // DATA MANAGEMENT — FILE UPLOAD
 // ==========================================
+   // ==========================================
+// DATASET TEMPLATES
+// ==========================================
+
+function downloadDatasetTemplate(filename, headers, rows) {
+    const csv = [
+        headers.join(","),
+        ...rows.map(row => row.join(","))
+    ].join("\r\n");
+
+    const blob = new Blob(["\uFEFF" + csv], {
+        type: "text/csv;charset=utf-8;"
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = filename;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Orders template
+document.getElementById("downloadOrdersTemplate")
+    ?.addEventListener("click", () => {
+        downloadDatasetTemplate(
+            "OpsBridge_Orders_Template.csv",
+            ["order_id", "quantity"],
+            [
+                ["ORD-1001", "100"],
+                ["ORD-1002", "50"]
+            ]
+        );
+    });
+
+// Inventory template
+document.getElementById("downloadInventoryTemplate")
+    ?.addEventListener("click", () => {
+        downloadDatasetTemplate(
+            "OpsBridge_Inventory_Template.csv",
+            ["order_id", "available_quantity"],
+            [
+                ["ORD-1001", "100"],
+                ["ORD-1002", "50"]
+            ]
+        );
+    });
+
+// Dispatch template
+document.getElementById("downloadDispatchTemplate")
+    ?.addEventListener("click", () => {
+        downloadDatasetTemplate(
+            "OpsBridge_Dispatch_Template.csv",
+            ["order_id", "dispatched_quantity"],
+            [
+                ["ORD-1001", "80"],
+                ["ORD-1002", "50"]
+            ]
+        );
+    });
+
+// ==========================================
+// DRAG AND DROP FILE SELECTION
+// ==========================================
+
+[
+    { input: "ordersFile", status: "ordersStatus" },
+    { input: "inventoryFile", status: "inventoryStatus" },
+    { input: "dispatchFile", status: "dispatchStatus" }
+].forEach(({ input, status }) => {
+    const fileInput = document.getElementById(input);
+    const statusElement = document.getElementById(status);
+    const dropzone = fileInput?.closest(".upload-dropzone");
+
+    if (!fileInput || !dropzone) return;
+
+    fileInput.addEventListener("change", () => {
+        const file = fileInput.files?.[0];
+
+        if (file && statusElement) {
+            statusElement.textContent =
+                `Selected: ${file.name} · ${(file.size / 1024).toFixed(1)} KB`;
+        }
+    });
+
+    ["dragenter", "dragover"].forEach(eventName => {
+        dropzone.addEventListener(eventName, event => {
+            event.preventDefault();
+            dropzone.classList.add("is-dragging");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(eventName => {
+        dropzone.addEventListener(eventName, event => {
+            event.preventDefault();
+            dropzone.classList.remove("is-dragging");
+        });
+    });
+
+    dropzone.addEventListener("drop", event => {
+        const files = event.dataTransfer?.files;
+
+        if (!files || !files.length) return;
+
+        fileInput.files = files;
+        fileInput.dispatchEvent(new Event("change", {
+            bubbles: true
+        }));
+    });
+});     
 
 async function uploadDataset(type, inputId, statusId, buttonId) {
     const input = document.getElementById(inputId);
