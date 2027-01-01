@@ -1657,15 +1657,9 @@ def get_memory(order_id: str):
 def chat(request: ChatRequest):
 
     try:
-
-        return {
-            "answer": opsbridge_agent(
-                request.question
-            )
-        }
+        return opsbridge_agent(request.question)
 
     except Exception as exc:
-
         raise HTTPException(
             status_code=500,
             detail=str(exc)
