@@ -1,33 +1,34 @@
-# 20. APPLICATION STARTUP
-# =========================================================
+"""
+OpsBridge AI
+Industrial Operations Intelligence Backend
 
-@app.on_event("startup")
-def startup_event():
+Features:
+- Order, inventory and dispatch ingestion
+- Operational exception detection
+- Evidence-based incident investigation
+- TF-IDF RAG runbook retrieval
+- Optional Groq LLM integration
+- Automatic rule-based fallback
+- Read-only AI agent tools
+- Incident memory
+- Investigation caching
+- CSV, Excel and JSON uploads
+- Google Sheets integration
+- Operations Engine routers
+- FastAPI REST API
 
-    init_db()
+Run:
+uvicorn main:app --reload
+"""
 
-    print("------------------------------------")
-    print("OpsBridge AI API started")
-    print("Version:", APP_VERSION)
+import os
+import json
+import uuid
+import sqlite3
+import hashlib
 
-    print(
-        "Groq:",
-        "Connected" if groq_available else "Fallback mode"
-    )
+from io import BytesIO
+from pathlib import Path
+from datetime import datetime, timezone
 
-    print("RAG: Available")
-    print("Incident Agent: Available")
-    print("Investigation Cache: Available")
-
-    print(
-        "Google Sheets:",
-        "Configured"
-        if GOOGLE_SPREADSHEET_ID
-        and GOOGLE_SERVICE_ACCOUNT_JSON
-        else "Not configured"
-    )
-
-    print("Operations Engine: Routers loaded")
-    print("Database:", DB_PATH)
-
-    print("------------------------------------")
+import pandas as pd
