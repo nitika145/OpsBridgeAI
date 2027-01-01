@@ -387,6 +387,8 @@ Initial testing revealed that the agent reported the missing order but did not r
 - Continuous testing and agent reliability improvement
 
 *Test scenarios use synthetic operational data. Results represent controlled prototype validation, not production deployment outcomes.*
+<img width="1905" height="702" alt="image" src="https://github.com/user-attachments/assets/3e3204e2-be24-4aad-b2ab-c653f4ef1e6d" />
+
 
 <img width="1897" height="902" alt="image" src="https://github.com/user-attachments/assets/7f871fd9-701e-4aa8-886a-2810266a014f" />
 
