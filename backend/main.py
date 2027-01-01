@@ -862,54 +862,180 @@ tool_functions = {
 }
 
 
+def _build_local_agent_response(question):
+    """Investigate operational questions using local data and RAG only."""
+
+    question = str(question or "").strip()
+    question_upper = question.upper()
+
+    # Search all available operational datasets for an exact order ID.
+    known_order_ids = set()
+    for frame in (orders, inventory, dispatch):
+        if isinstance(frame, pd.DataFrame) and "order_id" in frame.columns:
+            known_order_ids.update(
+                frame["order_id"].dropna().astype(str).str.strip().tolist()
+            )
+
+    order_id = next(
+        (oid for oid in sorted(known_order_ids, key=len, reverse=True)
+         if oid and oid.upper() in question_upper),
+        None
+    )
+
+    retrieved = search_runbooks(question)
+
+    if order_id:
+        order_data = get_order_details(order_id)
+        inventory_data = get_inventory_status(order_id)
+        dispatch_data = get_dispatch_history(order_id)
+        related_incidents = search_incident_memory(order_id)
+
+        ordered = sum(float(row.get("quantity", 0) or 0) for row in order_data)
+        available = sum(
+            float(row.get("available_quantity", 0) or 0)
+            for row in inventory_data
+        )
+        dispatched = sum(
+            float(row.get("dispatched_quantity", 0) or 0)
+            for row in dispatch_data
+        )
+
+        pending = max(ordered - dispatched, 0)
+        excess = max(dispatched - ordered, 0)
+        shortage = max(ordered - available, 0) if inventory_data else None
+
+        evidence = {
+            "order_records": order_data,
+            "inventory_records": inventory_data,
+            "dispatch_records": dispatch_data,
+            "ordered_quantity": ordered if order_data else None,
+            "available_quantity": available if inventory_data else None,
+            "dispatched_quantity": dispatched,
+            "pending_quantity": pending if order_data else None,
+            "inventory_shortage": shortage,
+            "excess_dispatch_quantity": excess if order_data else None
+        }
+
+        findings = []
+        if not order_data:
+            findings.append("No matching order record was found.")
+        if not inventory_data:
+            findings.append("No inventory record was found; inventory sufficiency cannot be verified.")
+        elif shortage > 0:
+            findings.append(f"Available inventory is short by {shortage:g} units against the ordered quantity.")
+        if len(dispatch_data) > 1:
+            findings.append(
+                f"{len(dispatch_data)} dispatch records exist. Confirm whether these are separate shipments or duplicate transactions."
+            )
+        if order_data and excess > 0:
+            findings.append(f"Recorded dispatch exceeds the order quantity by {excess:g} units.")
+        elif order_data and pending > 0:
+            findings.append(f"{pending:g} units remain undispatched based on the available records.")
+        elif order_data and pending == 0 and excess == 0:
+            findings.append("Recorded dispatch quantity matches the ordered quantity.")
+        if not findings:
+            findings.append("The available records do not establish a quantity discrepancy.")
+
+        answer_lines = [
+            f"Operational investigation: {order_id}",
+            "",
+            "EVIDENCE",
+            f"- Order records: {len(order_data)}",
+            f"- Inventory records: {len(inventory_data)}",
+            f"- Dispatch records: {len(dispatch_data)}",
+            f"- Ordered quantity: {ordered:g}" if order_data else "- Ordered quantity: unavailable",
+            f"- Available inventory: {available:g}" if inventory_data else "- Available inventory: unavailable",
+            f"- Dispatched quantity: {dispatched:g}",
+            "",
+            "FINDINGS"
+        ]
+        answer_lines.extend(f"- {item}" for item in findings)
+        answer_lines.extend(["", "RELATED INCIDENT MEMORY"])
+        answer_lines.append(
+            json.dumps(related_incidents, indent=2, default=str)
+            if related_incidents else "- No related incident memory found."
+        )
+        answer_lines.extend(["", "RELEVANT RUNBOOKS"])
+        answer_lines.append(
+            json.dumps(retrieved, indent=2, default=str)
+            if retrieved else "- No matching runbook was retrieved."
+        )
+        answer_lines.extend([
+            "",
+            "The findings above are calculated from available records. They do not confirm the underlying root cause.",
+            "No operational records were modified."
+        ])
+
+        return {
+            "question": question,
+            "answer": "\n".join(answer_lines),
+            "order_id": order_id,
+            "evidence": evidence,
+            "findings": findings,
+            "related_incidents": related_incidents,
+            "runbooks": retrieved,
+            "analysis_mode": "rule_based_investigation",
+            "execution_policy": "READ_ONLY",
+            "requires_human_approval": True
+        }
+
+    recent_incidents = [
+        {"incident_id": key, **value}
+        for key, value in list(incident_memory.items())[-10:]
+    ]
+    answer = (
+        "OpsBridge AI local operational context\n\n"
+        f"Question: {question}\n\n"
+        "I could not identify an order ID in the question. "
+        "Here are the latest incidents and relevant runbooks available locally. "
+        "Include an order ID (for example ORD-1002) for a targeted evidence check.\n\n"
+        "RECENT INCIDENTS\n"
+        + (json.dumps(recent_incidents, indent=2, default=str)
+           if recent_incidents else "No incident memory is currently available.")
+        + "\n\nRELEVANT RUNBOOKS\n"
+        + (json.dumps(retrieved, indent=2, default=str)
+           if retrieved else "No matching runbooks were retrieved.")
+    )
+
+    return {
+        "question": question,
+        "answer": answer,
+        "runbooks": retrieved,
+        "incident_memory": recent_incidents,
+        "analysis_mode": "rule_based_fallback",
+        "execution_policy": "READ_ONLY",
+        "requires_human_approval": True
+    }
+
+
 def opsbridge_agent(question):
 
     global groq_available
     global groq_last_error
 
-    # Always provide a useful answer without Groq.
+    # Local evidence-based investigation remains available without Groq.
     if not client or not groq_available:
-
-        retrieved = search_runbooks(question)
-
-        return {
-            "question": question,
-            "answer": (
-                "Groq is currently unavailable. "
-                "OpsBridge used its local RAG and "
-                "incident memory capabilities."
-            ),
-            "runbooks": retrieved,
-            "incident_memory": list(
-                incident_memory.values()
-            )[-10:],
-            "analysis_mode": "rule_based_fallback",
-            "provider_error": groq_last_error
-        }
+        result = _build_local_agent_response(question)
+        if groq_last_error:
+            result["provider_error"] = groq_last_error
+        return result
 
     messages = [
         {
             "role": "system",
             "content": (
-                "You are OpsBridge AI, an evidence-based "
-                "industrial operations investigation agent. "
-                "Use read-only tools to retrieve operational "
-                "evidence. Never invent facts. Separate facts "
-                "from hypotheses. Never modify records. "
-                "State when evidence is insufficient. "
+                "You are OpsBridge AI, an evidence-based industrial operations "
+                "investigation agent. Use read-only tools to retrieve operational "
+                "evidence. Never invent facts. Separate facts from hypotheses. "
+                "Never modify records. State when evidence is insufficient. "
                 "Never execute operational actions."
             )
         },
-        {
-            "role": "user",
-            "content": question
-        }
+        {"role": "user", "content": str(question)}
     ]
 
     try:
-
         for step in range(6):
-
             response = client.chat.completions.create(
                 model=AI_MODEL,
                 messages=messages,
@@ -920,76 +1046,49 @@ def opsbridge_agent(question):
             )
 
             assistant_message = response.choices[0].message
-
-            messages.append(
-                assistant_message.model_dump(
-                    exclude_none=True
-                )
-            )
+            messages.append(assistant_message.model_dump(exclude_none=True))
 
             if not assistant_message.tool_calls:
-
                 return {
+                    "question": question,
                     "answer": assistant_message.content or "",
                     "analysis_mode": "groq_agent",
+                    "execution_policy": "READ_ONLY",
                     "requires_human_approval": True
                 }
 
             for call in assistant_message.tool_calls:
-
                 name = call.function.name
-
                 try:
-
-                    args = json.loads(
-                        call.function.arguments or "{}"
-                    )
-
+                    args = json.loads(call.function.arguments or "{}")
                     if name not in tool_functions:
                         raise ValueError("Tool is not allowed.")
-
                     tool_result = tool_functions[name](**args)
-
                 except Exception as exc:
-
-                    tool_result = {
-                        "error": str(exc)
-                    }
+                    tool_result = {"error": str(exc)}
 
                 messages.append({
                     "role": "tool",
                     "tool_call_id": call.id,
                     "name": name,
-                    "content": json.dumps(
-                        tool_result,
-                        default=str
-                    )
+                    "content": json.dumps(tool_result, default=str)
                 })
 
         return {
-            "answer": "Agent reached its tool-call limit.",
-            "analysis_mode": "groq_agent"
+            "question": question,
+            "answer": "Agent reached its tool-call limit before completing the investigation.",
+            "analysis_mode": "groq_agent",
+            "execution_policy": "READ_ONLY"
         }
 
     except Exception as exc:
-
         groq_last_error = str(exc)
-
         if "429" in str(exc) or "rate_limit" in str(exc).lower():
             groq_available = False
 
-        return {
-            "answer": (
-                "Groq is unavailable. Local RAG and "
-                "incident memory are still available."
-            ),
-            "runbooks": search_runbooks(question),
-            "incident_memory": list(
-                incident_memory.values()
-            )[-10:],
-            "analysis_mode": "rule_based_fallback",
-            "provider_error": groq_last_error
-        }
+        fallback = _build_local_agent_response(question)
+        fallback["provider_error"] = groq_last_error
+        return fallback
 
 
 # =========================================================
