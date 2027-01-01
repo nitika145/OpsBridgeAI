@@ -336,3 +336,57 @@ This project demonstrates practical engineering work and exploration across:
 - Operational data processing.
 - REST API integration.
 - Industrial and enterprise
+
+
+
+
+
+## Real-World Scenario Testing & AI Agent Validation
+
+OpsBridge AI is tested against simulated industrial and warehouse operations scenarios to evaluate exception detection, evidence retrieval, investigation accuracy, and recommendation quality.
+
+### Test Scenarios
+
+| Scenario | Test Data | Expected Detection | Validation |
+|---|---|---|---|
+| Normal Order Fulfilment | Ordered: 100, Dispatched: 100 | No exception | Passed |
+| Partial Dispatch | Ordered: 120, Dispatched: 75 | Quantity mismatch | Tested |
+| Insufficient Inventory | Ordered: 80, Available: 35 | Inventory shortage | Tested |
+| Over-Dispatch | Ordered: 50, Dispatched: 70 | Over-dispatch | Passed |
+| Missing Inventory | Order exists, inventory record missing | Missing inventory | Tested |
+| Unknown Order Dispatch | Dispatch: 10, no matching order | Unknown order | Improvement identified |
+
+### AI Investigation Validation – ORD-3004
+
+The AI agent successfully investigated an over-dispatch scenario:
+
+- Ordered quantity: 50 units
+- Available inventory: 70 units
+- Dispatch records: 50 + 20 units
+- Total dispatched: 70 units
+- Detected discrepancy: 20 units
+
+The agent retrieved operational evidence, identified the over-dispatch, consulted the relevant runbook, and recommended transaction-level verification before corrective action.
+
+### Edge Case – ORD-9998
+
+A dispatch record existed for 10 units without a corresponding order or inventory record.
+
+Initial testing revealed that the agent reported the missing order but did not retrieve the independent dispatch evidence.
+
+**Improvement identified:** Strengthen multi-source investigation so the agent checks order, inventory, and dispatch records independently, even when one data source returns no result.
+
+### Engineering Focus
+
+- Evidence-based AI investigation
+- Multi-source data correlation
+- RAG and operational runbook retrieval
+- Exception classification and validation
+- Root-cause hypothesis vs. verified facts
+- Human approval before corrective actions
+- Continuous testing and agent reliability improvement
+
+*Test scenarios use synthetic operational data. Results represent controlled prototype validation, not production deployment outcomes.*
+
+<img width="1897" height="902" alt="image" src="https://github.com/user-attachments/assets/7f871fd9-701e-4aa8-886a-2810266a014f" />
+
