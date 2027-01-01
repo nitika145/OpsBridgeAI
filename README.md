@@ -1,309 +1,338 @@
 # OpsBridge AI
 ### Industrial Operations Intelligence & AI Agent Platform
 
-**Transforming industrial operational data into actionable intelligence through AI agents, evidence-based investigation and intelligent automation.**
+**From operational data to evidence-based decisions.**
+
+[![Live Application](https://img.shields.io/badge/Live%20Application-Visit-2563eb)](https://nitika145.github.io/OpsBridgeAI/)
+[![Backend API](https://img.shields.io/badge/Backend-FastAPI-009688)](https://opsbridgeai.onrender.com/docs)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
+[![AI](https://img.shields.io/badge/AI-Agent%20Powered-purple)](https://github.com/nitika145/OpsBridgeAI)
 
 [Live Application](https://nitika145.github.io/OpsBridgeAI/) | [GitHub Repository](https://github.com/nitika145/OpsBridgeAI) | [API Documentation](https://opsbridgeai.onrender.com/docs) | [Backend Health](https://opsbridgeai.onrender.com/health)
 
 ---
 
-## Overview
+## 1. Overview
 
-OpsBridge AI is an AI-powered Industrial Operations Intelligence platform designed to detect operational exceptions, investigate their causes and provide evidence-based recommendations.
+OpsBridge AI is an AI-powered industrial operations intelligence platform that investigates operational exceptions, correlates business data, retrieves relevant operational knowledge, and generates evidence-based recommendations.
 
-The platform combines Python, FastAPI, Large Language Models (LLMs), Retrieval-Augmented Generation (RAG), operational data processing and read-only AI agent tools.
+Traditional monitoring systems tell operators **what went wrong**. OpsBridge AI aims to help investigate **why it happened, what evidence supports the findings, and what should be checked next**.
 
-Unlike a conventional monitoring dashboard or chatbot, OpsBridge AI uses an AI Agent as its central investigation engine. The agent retrieves operational evidence, examines relevant records, searches runbooks and generates structured investigation results.
+At the centre of the platform is an AI Agent that coordinates operational investigation through:
 
-The system is designed with human approval boundaries to ensure that AI recommendations do not automatically trigger consequential operational changes.
-
-## Key Capabilities
-
-### 1. AI-Powered Operational Investigation
-
-- AI agent-driven incident investigation.
-- Multi-tool operational data retrieval.
-- Evidence-based root-cause analysis.
+- Multi-source operational data retrieval.
+- Read-only investigation tools.
+- Retrieval-Augmented Generation (RAG).
+- Runbook and incident knowledge retrieval.
+- LLM-powered reasoning.
 - Structured investigation reports.
-- Recommended corrective actions.
-- Human approval requirements.
-- Read-only execution policy.
+- Human approval boundaries.
 
-### 2. Operational Exception Detection
+The platform currently focuses on order fulfilment, inventory and dispatch exceptions, with an architecture designed for future industrial and enterprise integrations.
 
-Detect operational issues across order, inventory and dispatch data.
+## 2. The Problem
 
-Supported exception scenarios include:
+Operational information is often distributed across disconnected applications, spreadsheets, databases and monitoring systems.
+
+This makes it difficult for support and operations teams to:
+
+- Identify inconsistencies across operational records.
+- Investigate incidents across multiple systems.
+- Find relevant troubleshooting procedures.
+- Understand the operational impact of an exception.
+- Make decisions using reliable evidence.
+
+**OpsBridge AI brings these investigation activities together through an AI-driven operational workflow.**
+
+## 3. Core Capabilities
+
+### AI Agent Investigation Engine
+- Coordinates incident investigation using available tools.
+- Retrieves order, inventory and dispatch information.
+- Examines operational evidence.
+- Searches runbooks and incident knowledge.
+- Generates investigation summaries and recommendations.
+- Supports LLM reasoning with deterministic fallback.
+
+### Operational Exception Detection
+
+Detects and analyzes scenarios such as:
 
 - Duplicate dispatch records.
 - Order quantity mismatches.
 - Over-dispatch conditions.
 - Unknown order references.
-- Inventory data inconsistencies.
+- Inventory inconsistencies.
+- Potential fulfilment shortages.
 
-### 3. Retrieval-Augmented Generation (RAG)
+### Retrieval-Augmented Generation (RAG)
 
-The platform uses a knowledge base of operational runbooks to provide relevant investigation guidance.
+Uses operational runbooks to provide relevant troubleshooting context.
 
 - TF-IDF-based document retrieval.
 - Similarity-based runbook matching.
 - Context-aware investigation.
-- Evidence-grounded recommendations.
+- Knowledge-supported recommendations.
 
-### 4. Industrial Operations Intelligence
+### Operational Data Integration
 
-Analyze operational datasets to understand:
-
-- Order fulfilment.
-- Inventory availability.
-- Dispatch quantities.
-- Operational exceptions.
-- Potential shipment discrepancies.
-
-### 5. Intelligent Data Integration
-
-- CSV, Excel and JSON dataset uploads.
+- CSV, Excel and JSON dataset processing.
 - Google Sheets integration.
-- Python-based data processing.
-- FastAPI REST API endpoints.
-- SQLite-based uploaded dataset storage.
+- Python-based data validation.
+- REST API-based application integration.
+- SQLite-based dataset persistence.
 
-### 6. Resilient AI Architecture
+### Resilient AI Processing
 
-The platform integrates Groq LLM services while supporting deterministic rule-based fallback.
+- Groq LLM integration.
+- Tool-assisted agent investigation.
+- Rule-based fallback when LLM services are unavailable or usage limits are reached.
+- Reduced unnecessary LLM calls through local processing.
 
-If the LLM service becomes unavailable or reaches its usage limit, the backend can continue producing rule-based investigation results.
+### Human-in-the-Loop Governance
 
-Investigation caching also helps avoid unnecessary repeated AI requests.
+The investigation workflow follows a read-only execution policy.
+
+AI recommendations do not automatically authorize consequential operational changes. Human approval is required before such actions.
 
 ---
 
-## System Architecture
+## 4. How the AI Agent Works
+
+The agent is the central investigation coordinator, not simply a conversational interface.
+
+1. **Incident Input:** Receives an operational exception or investigation request.
+2. **Context Collection:** Retrieves relevant records from operational datasets.
+3. **Tool Execution:** Uses read-only tools to investigate available evidence.
+4. **Knowledge Retrieval:** Searches runbooks and historical incident context.
+5. **AI Reasoning:** Uses the available LLM service or deterministic fallback.
+6. **Evidence Analysis:** Identifies discrepancies, possible causes and missing information.
+7. **Investigation Report:** Produces findings and recommended next steps.
+8. **Human Review:** Requires human approval before consequential actions.
+
+## 5. System Architecture
 
 ```text
-             OPERATIONAL DATA SOURCES
-                       |
-          +------------+------------+
-          |            |            |
-        Orders      Inventory    Dispatch
-          |            |            |
-          +------------+------------+
-                       |
-                 DATA INGESTION
-                       |
-                PYTHON / FASTAPI
-                       |
-             EXCEPTION DETECTION
-                       |
-              AI AGENT ENGINE
-                       |
-          +------------+-------------+
-          |            |             |
-       Read-only      RAG          Incident
-        Tools       Runbooks        Memory
-          |            |             |
-          +------------+-------------+
-                       |
-                GROQ LLM SERVICE
-                       |
-             INVESTIGATION ENGINE
-                       |
-          +------------+-------------+
-          |            |             |
-        Evidence    Root Cause   Recommendations
-          |            |             |
-          +------------+-------------+
-                       |
-              HUMAN APPROVAL
-                       |
-               OPERATIONS DASHBOARD
+             OPERATIONAL DATA
+                    |
+        +-----------+-----------+
+        |           |           |
+      ORDERS    INVENTORY    DISPATCH
+        |           |           |
+        +-----------+-----------+
+                    |
+             DATA PROCESSING
+                    |
+              PYTHON / FASTAPI
+                    |
+           EXCEPTION DETECTION
+                    |
+             AI AGENT ENGINE
+                    |
+       +------------+-------------+
+       |            |             |
+   READ-ONLY       RAG        INCIDENT
+     TOOLS       RUNBOOKS      MEMORY
+       |            |             |
+       +------------+-------------+
+                    |
+              LLM INTEGRATION
+                    |
+             INVESTIGATION
+                    |
+       +------------+-------------+
+       |            |             |
+     FINDINGS   HYPOTHESES   RECOMMENDATIONS
+       |            |             |
+       +------------+-------------+
+                    |
+             HUMAN APPROVAL
+                    |
+             OPERATIONS UI
 ```
 
-*Architecture represents the platform's current investigation flow and planned extension points.*
+## 6. Technology Stack
 
-## Technology Stack
-
-| Layer | Technologies |
+| Component | Technology |
 |---|---|
 | Backend | Python, FastAPI |
 | AI Integration | Groq LLM API |
-| AI Agent | Tool-calling architecture |
+| Agent Architecture | Tool-assisted AI orchestration |
 | RAG | TF-IDF, scikit-learn |
 | Data Processing | Pandas, NumPy |
 | Database | SQLite |
-| Data Integration | REST APIs, Google Sheets |
+| Integration | REST APIs, Google Sheets |
 | Frontend | HTML, CSS, JavaScript |
-| Deployment | Render, GitHub Pages |
 | API Documentation | Swagger / OpenAPI |
+| Deployment | Render, GitHub Pages |
 
-## Example: AI Agent Investigation
+## 7. Example: Operational Incident Investigation
 
-**Scenario: Excessive dispatch quantity**
+**Scenario: Potential duplicate or excessive dispatch**
 
-An order contains the following operational data:
+Consider an order with the following records:
 
-| Parameter | Value |
+| Operational Parameter | Value |
 |---|---:|
 | Order ID | ORD-1002 |
-| Ordered quantity | 50 |
-| Available inventory | 50 |
-| Dispatch records | 2 |
-| Total dispatched | 100 |
-| Excess quantity | 50 |
+| Ordered Quantity | 50 |
+| Available Inventory | 50 |
+| Dispatch Records | 2 |
+| Total Dispatched | 100 |
+| Potential Excess | 50 |
 
 The AI Agent:
 
 1. Retrieves the order details.
-2. Checks available inventory.
-3. Retrieves dispatch history.
+2. Checks inventory availability.
+3. Examines dispatch history.
 4. Identifies the quantity discrepancy.
-5. Searches relevant operational runbooks.
-6. Generates an investigation report.
-7. Recommends checking transaction IDs and timestamps.
-8. Requires human approval before consequential actions.
+5. Searches for relevant operational runbooks.
+6. Generates investigation findings.
+7. Recommends verification of dispatch references, transaction IDs and timestamps.
 
-**Important:** Multiple dispatch records are not automatically treated as duplicate transactions. They may represent legitimate multiple shipments and require verification.
+**Investigation principle:** Multiple dispatch records do not automatically prove duplicate dispatch. The agent must distinguish verified facts from hypotheses and identify the additional evidence needed to confirm the cause.
 
-## API Endpoints
+## 8. Agent Tools
+
+The investigation engine uses read-only operational tools, including:
+
+| Tool | Responsibility |
+|---|---|
+| `get_order_details` | Retrieves order information |
+| `get_inventory_status` | Checks inventory availability |
+| `get_dispatch_history` | Retrieves dispatch records |
+| `search_runbooks` | Finds relevant troubleshooting guidance |
+| `get_runbook_details` | Retrieves runbook information |
+
+These tools allow the agent to gather operational context before generating recommendations.
+
+## 9. API Endpoints
 
 | Endpoint | Purpose |
 |---|---|
-| `GET /health` | Backend health and service status |
+| `GET /health` | Backend health check |
 | `GET /incidents` | Retrieve operational incidents |
 | `GET /runbooks` | Retrieve available runbooks |
-| `GET /memory/{order_id}` | Retrieve incident memory |
-| `POST /chat` | Interact with the operations agent |
-| `POST /agent/investigate/{exception_id}` | Investigate a specific incident |
+| `POST /chat` | Submit an investigation request |
+| `POST /agent/investigate/{exception_id}` | Investigate a specific exception |
 | `POST /datasets/upload` | Upload operational datasets |
 | `GET /datasets` | Retrieve dataset information |
-| `POST /datasets/analyze` | Analyze uploaded operational data |
-| `POST /datasets/google-sheets/sync` | Synchronize Google Sheets data |
+| `POST /datasets/analyze` | Analyze uploaded datasets |
 
-Additional Operations Engine endpoints are available through the API documentation.
+Explore the complete API specification through [Swagger UI](https://opsbridgeai.onrender.com/docs).
 
-## Installation and Local Setup
+## 10. Local Setup
 
 ### Prerequisites
 
-- Python 3.10+
-- Git
-- Groq API key (optional for LLM-powered investigation)
-- Google Sheets credentials (optional)
+- Python 3.10 or later.
+- Git.
+- Groq API key for LLM-powered investigation (optional when using local fallback).
 
-### 1. Clone the repository
+### Clone the repository
 
 ```bash
 git clone https://github.com/nitika145/OpsBridgeAI.git
 cd OpsBridgeAI
 ```
 
-### 2. Create a virtual environment
+### Create a virtual environment
 
 ```bash
 python -m venv venv
 ```
 
-Windows:
+Activate on Windows:
 
 ```bash
 venv\Scripts\activate
 ```
 
-### 3. Install dependencies
-
-Install the packages specified in `requirements.txt`.
+### Install dependencies
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
+### Configure environment variables
 
-Create a `.env` file in the backend project directory.
+Configure the backend environment according to the application settings.
+
+Example:
 
 ```env
 GROQ_API_KEY=your_groq_api_key
 AI_MODEL=openai/gpt-oss-20b
 ```
 
-Configure Google Sheets credentials and other environment variables according to your deployment configuration if using that integration.
+Never commit API keys or credentials to GitHub.
 
-Never commit API keys or service credentials to GitHub.
+### Start the backend
 
-### 5. Run the backend
+From the backend directory:
 
 ```bash
 uvicorn main:app --reload
 ```
 
-### 6. Open API documentation
+Open:
 
 ```text
 http://127.0.0.1:8000/docs
 ```
 
-## Design Principles
+## 11. Engineering Principles
 
-OpsBridge AI follows these engineering principles:
+- **Agent-centric design:** The AI Agent coordinates investigation and evidence gathering.
+- **Evidence-based reasoning:** Findings should be traceable to available operational records.
+- **Human oversight:** Consequential actions require approval.
+- **Resilient execution:** Local rule-based processing provides an alternative when LLM services are unavailable.
+- **Modular architecture:** Data ingestion, exception detection, knowledge retrieval and investigation are separated.
+- **Integration readiness:** Designed to connect with additional operational and industrial data sources.
 
-- **Evidence first:** Investigation results should be supported by operational records.
-- **Agent-centric architecture:** The AI Agent coordinates investigation and information retrieval.
-- **Human oversight:** Consequential operational actions require human approval.
-- **Resilience:** Rule-based fallback supports operation during LLM service interruptions.
-- **Modularity:** Data ingestion, detection, investigation and integrations are separated into components.
-- **Integration-ready:** Designed to connect with industrial and enterprise data sources.
+## 12. Roadmap
 
-## Roadmap
-
-| Feature | Direction |
+| Capability | Status |
 |---|---|
 | AI Agent investigation | Implemented |
 | Operational exception detection | Implemented |
+| Read-only investigation tools | Implemented |
 | RAG runbook retrieval | Implemented |
-| Google Sheets integration | Implemented |
+| LLM integration | Implemented |
+| Rule-based fallback | Implemented |
 | Dataset upload and analysis | Implemented |
-| Investigation memory | Enhancement: persistent storage |
-| Investigation history | Planned enhancement |
-| Enterprise dashboard | Ongoing enhancement |
-| MQTT and Node-RED integration | Planned |
+| Google Sheets integration | Implemented |
+| Cross-order impact investigation | Planned |
+| Stronger evidence validation | Planned enhancement |
+| Persistent incident memory | Planned enhancement |
+| MQTT / Node-RED integration | Planned |
 | Grafana integration | Planned |
-| Predictive operational analytics | Planned |
-| Role-based access control | Planned |
-| Automated testing and CI/CD | Planned |
+| Predictive operational analytics | Future enhancement |
+| Role-based access control | Future enhancement |
 
-*Roadmap items are not claims of currently implemented functionality.*
+*Roadmap items are not claims of completed functionality.*
 
-## Project Demonstration
+## 13. Live Demonstration
 
-**Live application:**  
-https://nitika145.github.io/OpsBridgeAI/
+| Component | Link |
+|---|---|
+| Frontend Application | [Open OpsBridge AI](https://nitika145.github.io/OpsBridgeAI/) |
+| Backend Service | [Backend](https://opsbridgeai.onrender.com/) |
+| API Documentation | [Swagger UI](https://opsbridgeai.onrender.com/docs) |
+| Health Check | [Backend Health](https://opsbridgeai.onrender.com/health) |
 
-**Backend API:**  
-https://opsbridgeai.onrender.com/
+## 14. About the Developer
 
-**Interactive API documentation:**  
-https://opsbridgeai.onrender.com/docs
+**Nitika Khurana**  
+Industrial IoT | Application Support | AI Integration
 
-## About the Developer
+This project demonstrates practical engineering work and exploration across:
 
-Developed by **Nitika Khurana**
-
-An Industrial IoT and Application Support professional with experience in application operations, production support, data integration, system monitoring and automation.
-
-This project demonstrates practical exploration and implementation of:
-
-- AI and LLM integration.
-- AI agent architecture and tool orchestration.
 - Python backend development.
-- Industrial operational data processing.
-- REST API integration.
+- AI and LLM API integration.
+- AI Agent design and tool orchestration.
 - Retrieval-Augmented Generation.
-- Intelligent automation and operational investigation.
-
-## License
-
-Add an appropriate open-source license before inviting external contributions or reuse. Until then, all rights are reserved by the repository owner.
-
----
-
-**OpsBridge AI — From Operational Data to Intelligent Decisions.**
+- Operational data processing.
+- REST API integration.
+- Industrial and enterprise
