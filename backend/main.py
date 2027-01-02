@@ -1008,94 +1008,247 @@ def _build_local_agent_response(question):
     }
 
 
+
 def opsbridge_agent(question):
 
     global groq_available
     global groq_last_error
 
-    # Local evidence-based investigation remains available without Groq.
+    import re
+
+    execution_log = []
+    evidence = {}
+
+    # -----------------------------------------
+    # 1. IDENTIFY ORDER ID
+    # -----------------------------------------
+
+    order_match = re.search(
+        r"\bORD[-_]?\d+\b",
+        question,
+        re.IGNORECASE
+    )
+
+    order_id = (
+        order_match.group(0).upper().replace("_", "-")
+        if order_match else None
+    )
+
+    # -----------------------------------------
+    # 2. COLLECT OPERATIONAL EVIDENCE
+    # -----------------------------------------
+
+    if order_id:
+
+        tools_to_run = {
+            "get_order_details": get_order_details,
+            "get_inventory_status": get_inventory_status,
+            "get_dispatch_history": get_dispatch_history
+        }
+
+        for tool_name, tool_function in tools_to_run.items():
+
+            try:
+
+                data = tool_function(order_id)
+
+                evidence[tool_name] = data
+
+                execution_log.append({
+                    "tool": tool_name,
+                    "status": "completed",
+                    "records_found": len(data)
+                })
+
+            except Exception as exc:
+
+                evidence[tool_name] = {
+                    "error": str(exc)
+                }
+
+                execution_log.append({
+                    "tool": tool_name,
+                    "status": "failed",
+                    "error": str(exc)
+                })
+
+    # -----------------------------------------
+    # 3. RETRIEVE KNOWLEDGE AND MEMORY
+    # -----------------------------------------
+
+    retrieved = search_runbooks(question)
+
+    execution_log.append({
+        "tool": "search_runbooks",
+        "status": "completed",
+        "records_found": len(retrieved)
+    })
+
+    memory = (
+        search_incident_memory(order_id)
+        if order_id else []
+    )
+
+    # -----------------------------------------
+    # 4. BUILD INVESTIGATION CONTEXT
+    # -----------------------------------------
+
+    context = {
+        "question": question,
+        "order_id": order_id,
+        "operational_evidence": evidence,
+        "relevant_runbooks": retrieved,
+        "previous_incidents": memory
+    }
+
+    # -----------------------------------------
+    # 5. LOCAL FALLBACK
+    # -----------------------------------------
+
+    def fallback_response():
+
+        if order_id:
+
+            order_rows = evidence.get(
+                "get_order_details", []
+            )
+
+            inventory_rows = evidence.get(
+                "get_inventory_status", []
+            )
+
+            dispatch_rows = evidence.get(
+                "get_dispatch_history", []
+            )
+
+            answer = (
+                f"Investigation of {order_id}\n\n"
+                f"Order records: {len(order_rows)}\n"
+                f"Inventory records: {len(inventory_rows)}\n"
+                f"Dispatch records: {len(dispatch_rows)}\n\n"
+                "Evidence has been collected. "
+                "LLM analysis is currently unavailable. "
+                "Review the evidence and runbooks below."
+            )
+
+        else:
+
+            answer = (
+                "Local investigation mode is active. "
+                "No specific order ID was identified. "
+                "Relevant operational knowledge has been retrieved."
+            )
+
+        return {
+            "answer": answer,
+            "order_id": order_id,
+            "evidence": evidence,
+            "runbooks": retrieved,
+            "incident_memory": memory,
+            "execution_log": execution_log,
+            "analysis_mode": "rule_based_fallback",
+            "requires_human_approval": True
+        }
+
+    # -----------------------------------------
+    # 6. GROQ AI REASONING
+    # -----------------------------------------
+
     if not client or not groq_available:
-        result = _build_local_agent_response(question)
-        if groq_last_error:
-            result["provider_error"] = groq_last_error
-        return result
+        return fallback_response()
 
     messages = [
+
         {
             "role": "system",
-            "content": (
-                "You are OpsBridge AI, an evidence-based industrial operations "
-                "investigation agent. Use read-only tools to retrieve operational "
-                "evidence. Never invent facts. Separate facts from hypotheses. "
-                "Never modify records. State when evidence is insufficient. "
-                "Never execute operational actions."
-            )
+            "content": """
+You are OpsBridge AI, an industrial operations
+investigation agent.
+
+You are the central investigator, not a generic chatbot.
+
+Investigate using the supplied operational evidence.
+
+Rules:
+
+1. Examine order, inventory and dispatch independently.
+2. Do not assume missing order means missing dispatch.
+3. Report records found and records missing separately.
+4. Calculate quantity differences using supplied evidence.
+5. Distinguish confirmed facts from possible causes.
+6. Use relevant runbooks and previous incidents.
+7. Never invent transaction IDs, quantities or records.
+8. Never claim a root cause is confirmed without proof.
+9. Recommend practical investigation steps.
+10. Never modify operational records.
+11. Never execute consequential actions.
+12. Request human approval for operational changes.
+
+Present:
+- Incident summary
+- Evidence collected
+- Quantitative analysis
+- Confirmed findings
+- Possible root causes
+- Recommended actions
+- Evidence gaps
+- Human approval requirement
+"""
         },
-        {"role": "user", "content": str(question)}
+
+        {
+            "role": "user",
+            "content": json.dumps(
+                context,
+                default=str
+            )
+        }
     ]
 
     try:
-        # Allow a little more room for multi-tool investigations without
-        # letting the agent loop indefinitely.
-        for step in range(8):
-            response = client.chat.completions.create(
-                model=AI_MODEL,
-                messages=messages,
-                tools=agent_tools,
-                tool_choice="auto",
-                temperature=0.2,
-                timeout=30
-            )
 
-            assistant_message = response.choices[0].message
-            messages.append(assistant_message.model_dump(exclude_none=True))
-
-            if not assistant_message.tool_calls:
-                return {
-                    "question": question,
-                    "answer": assistant_message.content or "",
-                    "analysis_mode": "groq_agent",
-                    "execution_policy": "READ_ONLY",
-                    "requires_human_approval": True
-                }
-
-            for call in assistant_message.tool_calls:
-                name = call.function.name
-                try:
-                    args = json.loads(call.function.arguments or "{}")
-                    if name not in tool_functions:
-                        raise ValueError("Tool is not allowed.")
-                    tool_result = tool_functions[name](**args)
-                except Exception as exc:
-                    tool_result = {"error": str(exc)}
-
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": call.id,
-                    "name": name,
-                    "content": json.dumps(tool_result, default=str)
-                })
-
-        # If the LLM keeps requesting tools without producing a final answer,
-        # return the deterministic evidence-based investigation rather than
-        # exposing an unhelpful tool-limit message to the user.
-        fallback = _build_local_agent_response(question)
-        fallback["analysis_mode"] = "rule_based_fallback_after_groq_limit"
-        fallback["agent_note"] = (
-            "The LLM investigation reached its tool-call limit. "
-            "A local evidence-based investigation was returned instead."
+        response = client.chat.completions.create(
+            model=AI_MODEL,
+            messages=messages,
+            temperature=0.2,
+            timeout=30
         )
-        fallback["groq_tool_call_limit_reached"] = True
-        return fallback
+
+        answer = (
+            response.choices[0].message.content or ""
+        )
+
+        execution_log.append({
+            "tool": "groq_llm",
+            "status": "completed"
+        })
+
+        return {
+            "answer": answer,
+            "order_id": order_id,
+            "evidence": evidence,
+            "runbooks": retrieved,
+            "incident_memory": memory,
+            "execution_log": execution_log,
+            "analysis_mode": "groq_agent",
+            "requires_human_approval": True
+        }
 
     except Exception as exc:
+
         groq_last_error = str(exc)
-        if "429" in str(exc) or "rate_limit" in str(exc).lower():
+
+        if (
+            "429" in str(exc)
+            or "rate_limit" in str(exc).lower()
+        ):
             groq_available = False
 
-        fallback = _build_local_agent_response(question)
-        fallback["provider_error"] = groq_last_error
-        return fallback
+        result = fallback_response()
+
+        result["provider_error"] = groq_last_error
+
+        return result
 
 
 # =========================================================
