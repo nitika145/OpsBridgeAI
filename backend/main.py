@@ -55,7 +55,7 @@ from sklearn.metrics.pairwise import cosine_similarity
 # =========================================================
 
 APP_NAME = "OpsBridge AI"
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -594,8 +594,12 @@ def groq_investigate(report, retrieved):
             "investigation agent. Use only supplied evidence. "
             "Separate confirmed facts from hypotheses. "
             "Do not invent facts. Do not claim a root cause "
-            "is confirmed without evidence. Do not execute "
-            "actions or modify records. Return JSON with keys: "
+            "is confirmed without evidence. Treat available inventory "
+            "as a point-in-time snapshot: do not claim it reconciles "
+            "with dispatched quantity unless stock movement ledger "
+            "evidence is supplied. Multiple dispatch rows are not "
+            "proof of duplicate shipments. Do not execute actions or "
+            "modify records. Return JSON with keys: "
             "incident_summary, evidence_analysis, "
             "likely_root_cause, recommended_actions, "
             "risk_level, referenced_runbooks, "
@@ -976,7 +980,8 @@ def _build_local_agent_response(question):
             "runbooks": retrieved,
             "analysis_mode": "rule_based_investigation",
             "execution_policy": "READ_ONLY",
-            "requires_human_approval": True
+            "requires_human_approval": True,
+            "reliability": _build_reliability_metadata({"evidence": evidence, "findings": findings})
         }
 
     recent_incidents = [
@@ -1004,9 +1009,180 @@ def _build_local_agent_response(question):
         "incident_memory": recent_incidents,
         "analysis_mode": "rule_based_fallback",
         "execution_policy": "READ_ONLY",
-        "requires_human_approval": True
+        "requires_human_approval": True,
+        "reliability": {
+            "verified_evidence": [], "calculated_findings": [], "hypotheses": [],
+            "missing_evidence": ["A specific order ID was not identified; no order-level evidence was checked."],
+            "confidence": {"level": "low", "scope": "no order-specific evidence retrieved", "root_cause_confidence": "low"},
+            "recommended_next_steps": [],
+            "guardrails": {"facts_must_be_traceable_to_retrieved_records": True,
+                "hypotheses_are_not_confirmed_root_causes": True,
+                "owners_and_deadlines_are_not_assigned_without_source_data": True,
+                "no_operational_changes_executed": True}
+        }
     }
 
+
+def _build_reliability_metadata(local_result):
+    """Create deterministic risk and evidence-quality metadata.
+
+    The score measures evidence coverage, not the probability that a
+    hypothesis or root cause is correct.
+    """
+    evidence = local_result.get("evidence", {}) or {}
+    order_rows = evidence.get("order_records", []) or []
+    inventory_rows = evidence.get("inventory_records", []) or []
+    dispatch_rows = evidence.get("dispatch_records", []) or []
+    findings = local_result.get("findings", []) or []
+
+    verified = []
+    for rows, source, label in (
+        (order_rows, "orders dataset", "Matching order records retrieved"),
+        (inventory_rows, "inventory dataset", "Matching inventory records retrieved"),
+        (dispatch_rows, "dispatch dataset", "Matching dispatch records retrieved")
+    ):
+        if rows:
+            verified.append({"fact": label, "source": source, "record_count": len(rows)})
+
+    for key, label in (
+        ("ordered_quantity", "Ordered quantity"),
+        ("available_quantity", "Available inventory snapshot"),
+        ("dispatched_quantity", "Recorded dispatched quantity"),
+        ("excess_dispatch_quantity", "Calculated excess dispatch quantity"),
+        ("inventory_shortage", "Calculated inventory shortage")
+    ):
+        value = evidence.get(key)
+        if value is not None:
+            verified.append({
+                "fact": f"{label}: {value}",
+                "source": "calculation from retrieved dataset records",
+                "value": value
+            })
+
+    missing = []
+    if not order_rows:
+        missing.append("A matching order record was not retrieved.")
+    if not inventory_rows:
+        missing.append("Inventory records were not retrieved; stock sufficiency is unverified.")
+    if not dispatch_rows:
+        missing.append("Dispatch records were not retrieved; shipment quantity is unverified.")
+
+    timestamp_keys = {"timestamp", "dispatch_timestamp", "created_at", "dispatched_at", "date"}
+    timestamp_present = any(
+        any(k in row and row.get(k) not in (None, "") for k in timestamp_keys)
+        for row in dispatch_rows
+    )
+    if dispatch_rows and not timestamp_present:
+        missing.append("Dispatch timestamps are not present in the retrieved records.")
+
+    missing.extend([
+        "Shipment proof / carrier confirmation was not checked by the available tools.",
+        "Inventory movement or stock-ledger transactions were not checked by the available tools."
+    ])
+
+    excess = evidence.get("excess_dispatch_quantity")
+    shortage = evidence.get("inventory_shortage")
+    ordered = evidence.get("ordered_quantity")
+
+    hypotheses = []
+    if excess not in (None, 0):
+        hypotheses.append({
+            "hypothesis": "The recorded dispatch quantity may include a duplicate or erroneous dispatch transaction.",
+            "basis": "Recorded dispatch quantity exceeds the retrieved order quantity.",
+            "status": "unconfirmed"
+        })
+    elif len(dispatch_rows) > 1:
+        hypotheses.append({
+            "hypothesis": "Multiple dispatch records may represent separate shipments or duplicate transactions.",
+            "basis": f"{len(dispatch_rows)} dispatch records were retrieved.",
+            "status": "unconfirmed"
+        })
+
+    # Deterministic severity: never let the LLM downgrade a hard-rule risk.
+    if not order_rows and dispatch_rows:
+        severity = "CRITICAL"
+        severity_reason = "Dispatch evidence exists without a matching order record."
+    elif excess not in (None, 0) and excess > 0:
+        severity = "CRITICAL"
+        severity_reason = "Recorded dispatch quantity exceeds the order quantity."
+    elif (shortage is not None and shortage > 0) or (order_rows and not inventory_rows):
+        severity = "HIGH"
+        severity_reason = "Inventory is insufficient or cannot be verified for the order."
+    elif ordered is not None and evidence.get("pending_quantity", 0) > 0:
+        severity = "MEDIUM"
+        severity_reason = "The available dispatch records do not yet fulfil the order quantity."
+    elif len(dispatch_rows) > 1:
+        severity = "MEDIUM"
+        severity_reason = "Multiple dispatch records require duplicate-versus-split-shipment verification."
+    else:
+        severity = "LOW"
+        severity_reason = "No critical quantity or missing-order condition was established by the available evidence."
+
+    # Evidence coverage is an auditable completeness indicator, not an AI probability.
+    evidence_score = 0
+    evidence_score += 30 if order_rows else 0
+    evidence_score += 30 if inventory_rows else 0
+    evidence_score += 30 if dispatch_rows else 0
+    evidence_score += 10 if timestamp_present else 0
+
+    if evidence_score >= 80:
+        confidence_level = "high"
+    elif evidence_score >= 50:
+        confidence_level = "moderate"
+    else:
+        confidence_level = "low"
+
+    confidence = {
+        "level": confidence_level,
+        "evidence_completeness_score": evidence_score,
+        "score_explanation": "Coverage of order, inventory and dispatch records plus dispatch timestamp availability; not a probability of correctness.",
+        "scope": "confidence in the recorded evidence and calculated quantity comparison only",
+        "root_cause_confidence": "low; shipment proof, transaction audit trail and stock-ledger movements have not been verified"
+    }
+
+    recommendations = []
+    if severity == "CRITICAL":
+        recommendations.append({
+            "action": "Place the affected transaction under operational review and reconcile source records before any correction.",
+            "purpose": "Prevent an unverified dispatch or quantity discrepancy from being treated as resolved.",
+            "owner": None,
+            "deadline": None,
+            "approval_required": True
+        })
+    if excess not in (None, 0) and excess > 0:
+        recommendations.append({
+            "action": "Reconcile each dispatch record against shipment / carrier proof and the warehouse stock ledger.",
+            "purpose": "Determine whether the excess is a real shipment or a duplicate record.",
+            "owner": None,
+            "deadline": None,
+            "approval_required": True
+        })
+    if missing:
+        recommendations.append({
+            "action": "Collect missing timestamps, shipment confirmations and inventory movement records before confirming root cause.",
+            "purpose": "Close the evidence gaps.",
+            "owner": None,
+            "deadline": None,
+            "approval_required": True
+        })
+
+    return {
+        "severity": severity,
+        "severity_reason": severity_reason,
+        "verified_evidence": verified,
+        "calculated_findings": findings,
+        "hypotheses": hypotheses,
+        "missing_evidence": missing,
+        "confidence": confidence,
+        "recommended_next_steps": recommendations,
+        "guardrails": {
+            "facts_must_be_traceable_to_retrieved_records": True,
+            "hypotheses_are_not_confirmed_root_causes": True,
+            "available_inventory_is_a_snapshot_not_a_stock_movement_ledger": True,
+            "owners_and_deadlines_are_not_assigned_without_source_data": True,
+            "no_operational_changes_executed": True
+        }
+    }
 
 
 def opsbridge_agent(question):
@@ -1014,241 +1190,107 @@ def opsbridge_agent(question):
     global groq_available
     global groq_last_error
 
-    import re
-
-    execution_log = []
-    evidence = {}
-
-    # -----------------------------------------
-    # 1. IDENTIFY ORDER ID
-    # -----------------------------------------
-
-    order_match = re.search(
-        r"\bORD[-_]?\d+\b",
-        question,
-        re.IGNORECASE
-    )
-
-    order_id = (
-        order_match.group(0).upper().replace("_", "-")
-        if order_match else None
-    )
-
-    # -----------------------------------------
-    # 2. COLLECT OPERATIONAL EVIDENCE
-    # -----------------------------------------
-
-    if order_id:
-
-        tools_to_run = {
-            "get_order_details": get_order_details,
-            "get_inventory_status": get_inventory_status,
-            "get_dispatch_history": get_dispatch_history
-        }
-
-        for tool_name, tool_function in tools_to_run.items():
-
-            try:
-
-                data = tool_function(order_id)
-
-                evidence[tool_name] = data
-
-                execution_log.append({
-                    "tool": tool_name,
-                    "status": "completed",
-                    "records_found": len(data)
-                })
-
-            except Exception as exc:
-
-                evidence[tool_name] = {
-                    "error": str(exc)
-                }
-
-                execution_log.append({
-                    "tool": tool_name,
-                    "status": "failed",
-                    "error": str(exc)
-                })
-
-    # -----------------------------------------
-    # 3. RETRIEVE KNOWLEDGE AND MEMORY
-    # -----------------------------------------
-
-    retrieved = search_runbooks(question)
-
-    execution_log.append({
-        "tool": "search_runbooks",
-        "status": "completed",
-        "records_found": len(retrieved)
-    })
-
-    memory = (
-        search_incident_memory(order_id)
-        if order_id else []
-    )
-
-    # -----------------------------------------
-    # 4. BUILD INVESTIGATION CONTEXT
-    # -----------------------------------------
-
-    context = {
-        "question": question,
-        "order_id": order_id,
-        "operational_evidence": evidence,
-        "relevant_runbooks": retrieved,
-        "previous_incidents": memory
-    }
-
-    # -----------------------------------------
-    # 5. LOCAL FALLBACK
-    # -----------------------------------------
-
-    def fallback_response():
-
-        if order_id:
-
-            order_rows = evidence.get(
-                "get_order_details", []
-            )
-
-            inventory_rows = evidence.get(
-                "get_inventory_status", []
-            )
-
-            dispatch_rows = evidence.get(
-                "get_dispatch_history", []
-            )
-
-            answer = (
-                f"Investigation of {order_id}\n\n"
-                f"Order records: {len(order_rows)}\n"
-                f"Inventory records: {len(inventory_rows)}\n"
-                f"Dispatch records: {len(dispatch_rows)}\n\n"
-                "Evidence has been collected. "
-                "LLM analysis is currently unavailable. "
-                "Review the evidence and runbooks below."
-            )
-
-        else:
-
-            answer = (
-                "Local investigation mode is active. "
-                "No specific order ID was identified. "
-                "Relevant operational knowledge has been retrieved."
-            )
-
-        return {
-            "answer": answer,
-            "order_id": order_id,
-            "evidence": evidence,
-            "runbooks": retrieved,
-            "incident_memory": memory,
-            "execution_log": execution_log,
-            "analysis_mode": "rule_based_fallback",
-            "requires_human_approval": True
-        }
-
-    # -----------------------------------------
-    # 6. GROQ AI REASONING
-    # -----------------------------------------
-
+    # Local evidence-based investigation remains available without Groq.
     if not client or not groq_available:
-        return fallback_response()
+        result = _build_local_agent_response(question)
+        if groq_last_error:
+            result["provider_error"] = groq_last_error
+        return result
 
     messages = [
-
         {
             "role": "system",
-            "content": """
-You are OpsBridge AI, an industrial operations
-investigation agent.
-
-You are the central investigator, not a generic chatbot.
-
-Investigate using the supplied operational evidence.
-
-Rules:
-
-1. Examine order, inventory and dispatch independently.
-2. Do not assume missing order means missing dispatch.
-3. Report records found and records missing separately.
-4. Calculate quantity differences using supplied evidence.
-5. Distinguish confirmed facts from possible causes.
-6. Use relevant runbooks and previous incidents.
-7. Never invent transaction IDs, quantities or records.
-8. Never claim a root cause is confirmed without proof.
-9. Recommend practical investigation steps.
-10. Never modify operational records.
-11. Never execute consequential actions.
-12. Request human approval for operational changes.
-
-Present:
-- Incident summary
-- Evidence collected
-- Quantitative analysis
-- Confirmed findings
-- Possible root causes
-- Recommended actions
-- Evidence gaps
-- Human approval requirement
-"""
-        },
-
-        {
-            "role": "user",
-            "content": json.dumps(
-                context,
-                default=str
+            "content": (
+                "You are OpsBridge AI, an evidence-based industrial operations "
+                "investigation agent. Use read-only tools to retrieve operational "
+                "evidence. Never invent facts. Separate facts from hypotheses. "
+                "Never modify records. State when evidence is insufficient. "
+                "Never execute operational actions."
             )
-        }
+        },
+        {"role": "user", "content": str(question)}
     ]
 
     try:
+        # Allow a little more room for multi-tool investigations without
+        # letting the agent loop indefinitely.
+        for step in range(8):
+            response = client.chat.completions.create(
+                model=AI_MODEL,
+                messages=messages,
+                tools=agent_tools,
+                tool_choice="auto",
+                temperature=0.2,
+                timeout=30
+            )
 
-        response = client.chat.completions.create(
-            model=AI_MODEL,
-            messages=messages,
-            temperature=0.2,
-            timeout=30
+            assistant_message = response.choices[0].message
+            messages.append(assistant_message.model_dump(exclude_none=True))
+
+            if not assistant_message.tool_calls:
+                local_evidence = _build_local_agent_response(question)
+                reliability = local_evidence.get("reliability") or _build_reliability_metadata(local_evidence)
+                answer_text = assistant_message.content or ""
+                answer_text += (
+                    "\n\n---\nEVIDENCE GOVERNANCE NOTE\n"
+                    "The structured reliability section is generated from retrieved operational "
+                    "records. Treat AI explanations as hypotheses unless supported by that evidence. "
+                    "Available inventory is a snapshot, not proof of stock movement reconciliation. "
+                    "Multiple dispatch rows are not proof of duplicate shipments. Owners and deadlines "
+                    "are not assigned unless present in source data. Verify missing evidence before action."
+                )
+                return {
+                    "question": question,
+                    "answer": answer_text,
+                    "analysis_mode": "groq_agent",
+                    "execution_policy": "READ_ONLY",
+                    "requires_human_approval": True,
+                    "order_id": local_evidence.get("order_id"),
+                    "evidence": local_evidence.get("evidence", {}),
+                    "findings": local_evidence.get("findings", []),
+                    "related_incidents": local_evidence.get("related_incidents", []),
+                    "runbooks": local_evidence.get("runbooks", []),
+                    "reliability": reliability,
+                    "answer_review_required": True
+                }
+
+            for call in assistant_message.tool_calls:
+                name = call.function.name
+                try:
+                    args = json.loads(call.function.arguments or "{}")
+                    if name not in tool_functions:
+                        raise ValueError("Tool is not allowed.")
+                    tool_result = tool_functions[name](**args)
+                except Exception as exc:
+                    tool_result = {"error": str(exc)}
+
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": call.id,
+                    "name": name,
+                    "content": json.dumps(tool_result, default=str)
+                })
+
+        # If the LLM keeps requesting tools without producing a final answer,
+        # return the deterministic evidence-based investigation rather than
+        # exposing an unhelpful tool-limit message to the user.
+        fallback = _build_local_agent_response(question)
+        fallback["analysis_mode"] = "rule_based_fallback_after_groq_limit"
+        fallback["agent_note"] = (
+            "The LLM investigation reached its tool-call limit. "
+            "A local evidence-based investigation was returned instead."
         )
-
-        answer = (
-            response.choices[0].message.content or ""
-        )
-
-        execution_log.append({
-            "tool": "groq_llm",
-            "status": "completed"
-        })
-
-        return {
-            "answer": answer,
-            "order_id": order_id,
-            "evidence": evidence,
-            "runbooks": retrieved,
-            "incident_memory": memory,
-            "execution_log": execution_log,
-            "analysis_mode": "groq_agent",
-            "requires_human_approval": True
-        }
+        fallback["groq_tool_call_limit_reached"] = True
+        return fallback
 
     except Exception as exc:
-
         groq_last_error = str(exc)
-
-        if (
-            "429" in str(exc)
-            or "rate_limit" in str(exc).lower()
-        ):
+        if "429" in str(exc) or "rate_limit" in str(exc).lower():
             groq_available = False
 
-        result = fallback_response()
-
-        result["provider_error"] = groq_last_error
-
-        return result
+        fallback = _build_local_agent_response(question)
+        fallback["provider_error"] = groq_last_error
+        return fallback
 
 
 # =========================================================
@@ -1813,8 +1855,8 @@ app.include_router(routing_router)
 
 frontend_origin = os.getenv(
     "FRONTEND_ORIGIN",
-    "*"
-)
+    "https://nitika145.github.io"
+).strip()
 
 app.add_middleware(
     CORSMiddleware,
@@ -1864,7 +1906,8 @@ def health():
 
         "groq_model": AI_MODEL,
 
-        "groq_last_error": groq_last_error,
+        # Do not expose raw provider exception text through a public endpoint.
+        "groq_error_present": bool(groq_last_error),
 
         "rag": "available",
 
